@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Retaillet Enterprise Billing & POS System - Documentation</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+    
+    :root {
+      --primary: #f97316;
+      --primary-dark: #ea580c;
+      --navy: #1e293b;
+      --emerald: #059669;
+      --blue: #2563eb;
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-700: #334155;
+      --slate-800: #1e293b;
+      --slate-900: #0f172a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--slate-800);
+      background-color: #ffffff;
+      line-height: 1.6;
+      padding: 40px;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    header.doc-header {
+      border-bottom: 3px solid var(--primary);
+      padding-bottom: 24px;
+      margin-bottom: 36px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: #ffedd5;
+      color: var(--primary-dark);
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--slate-900);
+      margin-bottom: 8px;
+    }
+
+    h2 {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin-top: 36px;
+      margin-bottom: 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--slate-200);
+      page-break-after: avoid;
+    }
+
+    h3 {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--navy);
+      margin-top: 20px;
+      margin-bottom: 8px;
+    }
+
+    p, ul, ol {
+      margin-bottom: 14px;
+      color: var(--slate-700);
+      font-size: 14.5px;
+    }
+
+    ul, ol { padding-left: 24px; }
+    li { margin-bottom: 6px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+      font-size: 13.5px;
+      page-break-inside: avoid;
+    }
+
+    th, td {
+      border: 1px solid var(--slate-200);
+      padding: 10px 14px;
+      text-align: left;
+    }
+
+    th {
+      background-color: var(--slate-100);
+      font-weight: 600;
+      color: var(--slate-900);
+    }
+
+    tr:nth-child(even) { background-color: var(--slate-50); }
+
+    pre, code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    pre {
+      background-color: var(--slate-900);
+      color: #f8fafc;
+      padding: 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 13px;
+      margin: 16px 0;
+      page-break-inside: avoid;
+    }
+
+    p code, td code, li code {
+      background-color: var(--slate-100);
+      color: var(--primary-dark);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+
+    .kpi-preview {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    .kpi-card {
+      padding: 14px;
+      border-radius: 12px;
+      color: white;
+    }
+
+    .card-orange { background: #f97316; }
+    .card-navy { background: #1e293b; }
+    .card-teal { background: #059669; }
+    .card-blue { background: #2563eb; }
+
+    .kpi-title { font-size: 12px; opacity: 0.9; }
+    .kpi-val { font-size: 18px; font-weight: 700; margin-top: 4px; }
+
+    @media print {
+      body { padding: 0; max-width: 100%; }
+      .no-print { display: none; }
+      h2 { page-break-before: auto; page-break-after: avoid; }
+      pre, table, .kpi-preview { page-break-inside: avoid; }
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="no-print" style="margin-bottom: 24px; padding: 12px; background: #ffedd5; border: 1px solid #f97316; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
+    <div><strong>Ready to Print / PDF Export:</strong> Click the button to export this specification document as an official PDF.</div>
+    <button onclick="window.print()" style="background: #f97316; color: white; border: none; padding: 8px 18px; font-weight: bold; border-radius: 6px; cursor: pointer;">Print / Save as PDF</button>
+  </div>
+
+  <header class="doc-header">
+    <div class="badge">Retaillet Architecture Spec</div>
+    <h1>Retaillet Business Billing & POS System</h1>
+    <p>Comprehensive System Design, Technical Specification, Database Schema & Standards Manual</p>
+    <p style="font-size: 12px; color: var(--slate-700); margin-top: 6px;">
+      <strong>Version:</strong> 1.0.0 &bull; <strong>Tech Stack:</strong> Next.js 16+, React 19, Tailwind CSS 4, TypeScript 5.9
+    </p>
+  </header>
+
+  <div class="kpi-preview">
+    <div class="kpi-card card-orange">
+      <div class="kpi-title">Total Sales</div>
+      <div class="kpi-val">$48,988,078</div>
+    </div>
+    <div class="kpi-card card-navy">
+      <div class="kpi-title">Total Sales Return</div>
+      <div class="kpi-val">$16,478,145</div>
+    </div>
+    <div class="kpi-card card-teal">
+      <div class="kpi-title">Total Purchase</div>
+      <div class="kpi-val">$24,145,789</div>
+    </div>
+    <div class="kpi-card card-blue">
+      <div class="kpi-title">Total Purchase Return</div>
+      <div class="kpi-val">$18,458,747</div>
+    </div>
+  </div>
+
+  <h2>1. Executive Summary & Product Vision</h2>
+  <p><strong>Retaillet</strong> is an enterprise-grade cloud-native Business Billing, Point-of-Sale (POS), and Multi-Branch Inventory Management software engineered for high-throughput retail stores, wholesalers, supermarkets, and chain businesses.</p>
+  <ul>
+    <li><strong>High-Speed POS & Billing:</strong> Fast barcode/QR scanning, split tenders, hold orders, and instant thermal receipt printing.</li>
+    <li><strong>Real-Time Stock Auditing:</strong> Low-stock threshold triggers, expiry tracking, batch warranties, and inter-branch warehouse transfers.</li>
+    <li><strong>Financial Insights:</strong> Executive oversight of gross sales, returns, operational expenses, pending receivables, and net profit margins.</li>
+    <li><strong>Multi-Tenancy Store Switcher:</strong> Instant switching between stores (e.g. "Freshmart") without logging out.</li>
+  </ul>
+
+  <h2>2. Architecture & Tech Stack Rationale</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Layer</th>
+        <th>Technology</th>
+        <th>Version</th>
+        <th>Architectural Rationale</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Framework</strong></td>
+        <td>Next.js (App Router)</td>
+        <td>16.4+</td>
+        <td>Server components, streaming, instant navigation, Turbopack support.</td>
+      </tr>
+      <tr>
+        <td><strong>UI Library</strong></td>
+        <td>React</td>
+        <td>19.3+</td>
+        <td>Optimistic updates, useActionState, native document metadata.</td>
+      </tr>
+      <tr>
+        <td><strong>Language</strong></td>
+        <td>TypeScript</td>
+        <td>5.9+</td>
+        <td>Strict type guarantees, compile-time safety across business domain entities.</td>
+      </tr>
+      <tr>
+        <td><strong>CSS & Design</strong></td>
+        <td>Tailwind CSS</td>
+        <td>4.3+</td>
+        <td>Modern CSS theme variables, zero-config styling, highly responsive.</td>
+      </tr>
+      <tr>
+        <td><strong>Icons</strong></td>
+        <td>Lucide React</td>
+        <td>1.73+</td>
+        <td>Clean, unified stroke-based icon system matching enterprise retail software.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>3. Database Schema Overview</h2>
+  <pre><code>-- Core Products Table
+CREATE TABLE products (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    store_id UUID NOT NULL,
+    sku VARCHAR(64) UNIQUE NOT NULL,
+    barcode VARCHAR(128) UNIQUE,
+    name VARCHAR(255) NOT NULL,
+    category_id UUID REFERENCES categories(id),
+    cost_price NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    selling_price NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    current_stock INT NOT NULL DEFAULT 0,
+    low_stock_threshold INT NOT NULL DEFAULT 5,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);</code></pre>
+
+  <h2>4. Core Mathematical Formulae</h2>
+  <ul>
+    <li><strong>Net Sales:</strong> Total Sales &minus; Total Sales Returns</li>
+    <li><strong>Net Purchases:</strong> Total Purchases &minus; Total Purchase Returns</li>
+    <li><strong>Gross Profit:</strong> Net Sales &minus; Cost of Goods Sold (COGS)</li>
+    <li><strong>Net Profit Margin:</strong> (Gross Profit &minus; Total Expenses) / Net Sales &times; 100%</li>
+  </ul>
+
+  <h2>5. PDF Generation Command (Multi-Platform)</h2>
+  <p>To generate this document to PDF automatically via headless Chromium / Chrome:</p>
+  <p><strong>Windows (PowerShell):</strong></p>
+  <pre><code>& "C:\Program Files\Google\Chrome\Application\chrome.exe" --headless --disable-gpu --print-to-pdf="Retaillet_System_Documentation.pdf" DOCUMENTATION.html</code></pre>
+  <p><strong>Linux (Bash):</strong></p>
+  <pre><code>google-chrome --headless --disable-gpu --print-to-pdf=Retaillet_System_Documentation.pdf DOCUMENTATION.html</code></pre>
+  <p><strong>macOS (Zsh):</strong></p>
+  <pre><code>/Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome --headless --disable-gpu --print-to-pdf="Retaillet_System_Documentation.pdf" DOCUMENTATION.html</code></pre>
+
+  <h2>6. Python FastAPI Backend &amp; Database Architecture</h2>
+  <p>Production-grade backend service built with Python 3.10+, FastAPI, SQLAlchemy 2.0 (Async), asyncpg, and Alembic migrations under <code>backend/</code>.</p>
+  <ul>
+    <li><strong>REST API Root:</strong> <code>/api/v1</code></li>
+    <li><strong>Interactive OpenAPI Documentation:</strong> <code>http://127.0.0.1:8000/docs</code></li>
+    <li><strong>Cross-Platform Run Commands:</strong>
+      <ul>
+        <li><strong>Windows:</strong> <code>cd backend; python -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install greenlet; pip install -r requirements.txt; alembic upgrade head; uvicorn app.main:app --reload</code></li>
+        <li><strong>Linux &amp; macOS:</strong> <code>cd backend &amp;&amp; python3 -m venv .venv &amp;&amp; source .venv/bin/activate &amp;&amp; pip install greenlet &amp;&amp; pip install -r requirements.txt &amp;&amp; alembic upgrade head &amp;&amp; uvicorn app.main:app --reload</code></li>
+      </ul>
+    </li>
+    <li><strong>Database Migration:</strong> <code>alembic upgrade head</code> (13 normalized relational tables)</li>
+    <li><strong>Seeding Demo Data:</strong> <code>python -m app.seed</code> (Windows) / <code>python3 -m app.seed</code> (Linux/macOS)</li>
+    <li><strong>PostgreSQL Setup &amp; Administration Guide:</strong> See <code>POSTGRESQL_SETUP_GUIDE.md</code> for full installation instructions across Windows, Linux, and macOS, with Strategy A (Shared Superuser) and Strategy B (Dedicated Isolated Role).</li>
+  </ul>
+
+  <footer style="margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--slate-200); font-size: 12px; color: var(--slate-700);">
+    &copy; 2026 Retaillet Technologies. All rights reserved. Generated automatically for system compliance.
+  </footer>
+</body>
+</html>

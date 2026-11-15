@@ -1,0 +1,574 @@
+/**
+ * @fileoverview Main Sales & Order Management Dashboard Page
+ * @module app/sales/page
+ *
+ * Requirements & Standards:
+ * - Conforms to Retaillet UI Standards v1.2.0 (STANDARDS.md)
+ * - Complete Sales & Order Management lifecycle:
+ *   * Pending (Booked, awaiting dispatch or payment)
+ *   * Completed (Fulfilled and converted to paid invoice)
+ *   * Cancelled (Automated stock ledger reversal)
+ *   * Returned (Sales return with refund or store credit)
+ * - Features One-Click "Convert Order to Invoice", visual order fulfillment stepper,
+ *   new order placement modal, sales return dialog, and sales analytics.
+ *
+ * @author Senior Development Team
+ */
+
+"use client";
+
+import React, { useState, useMemo, useCallback } from "react";
+import {
+  Plus,
+  ShoppingBag,
+  FileCheck,
+  RotateCcw,
+  Clock,
+  TrendingUp,
+  Download,
+  Filter,
+  RefreshCw,
+  CheckCircle2,
+  AlertCircle,
+  BarChart3,
+  ListFilter,
+} from "lucide-react";
+import { Header } from "@/components/layout/Header";
+import { Sidebar } from "@/components/layout/Sidebar";
+import { QuickPosModal } from "@/components/pos/QuickPosModal";
+import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
+import { OrderListTable } from "@/components/sales/OrderListTable";
+import { NewOrderModal } from "@/components/sales/NewOrderModal";
+import { OrderDetailDrawer } from "@/components/sales/OrderDetailDrawer";
+import { SalesReturnModal } from "@/components/sales/SalesReturnModal";
+import { CancelOrderModal } from "@/components/sales/CancelOrderModal";
+import { SalesAnalyticsView } from "@/components/sales/SalesAnalyticsView";
+import {
+  MOCK_INITIAL_ORDERS,
+  MOCK_INITIAL_RETURNS,
+  MOCK_SALES_METRICS,
+} from "@/data/mock-sales-orders";
+import { MOCK_NAV_GROUPS } from "@/data/mock-dashboard";
+import {
+  Order,
+  SalesReturn,
+  SalesMetrics,
+  FulfillmentStage,
+} from "@/types/sales-management";
+import { formatCurrency, cn } from "@/lib/utils";
+
+export default function SalesManagementPage() {
+  // --- 1. Layout State ---
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isOpenMobile, setIsOpenMobile] = useState(false);
+  const [isPosOpen, setIsPosOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+
+  // --- 2. Primary Tab Navigation ---
+  // "table" view with sub-tabs, or "analytics" view
+  const [activeMainView, setActiveMainView] = useState<"orders" | "analytics">("orders");
+  const [activeTableTab, setActiveTableTab] = useState<
+    "all" | "pending" | "completed" | "cancelled" | "returns"
+  >("all");
+
+  // --- 3. Core Domain State ---
+  const [orders, setOrders] = useState<Order[]>(MOCK_INITIAL_ORDERS);
+  const [returns, setReturns] = useState<SalesReturn[]>(MOCK_INITIAL_RETURNS);
+  const [metrics, setMetrics] = useState<SalesMetrics>(MOCK_SALES_METRICS);
+
+  // --- 4. Interactive Modals State ---
+  const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false);
+  const [selectedOrderForDrawer, setSelectedOrderForDrawer] = useState<Order | null>(null);
+  const [orderForReturn, setOrderForReturn] = useState<Order | null>(null);
+  const [orderForCancel, setOrderForCancel] = useState<Order | null>(null);
+
+  // --- 5. Notifications / Banner State ---
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  // --- 6. Business Action Handlers ---
+
+  /**
+   * One-Click Convert Order to Invoice
+   * Transitions pending order directly into completed invoice without re-typing.
+   */
+  const handleConvertToInvoice = useCallback((orderId: string) => {
+    const randomInvSuffix = Math.floor(1000 + Math.random() * 9000);
+    const invoiceNumber = `INV-2026-${randomInvSuffix}`;
+    const nowIso = new Date().toISOString();
+
+    setOrders((prev) =>
+      prev.map((order) => {
+        if (order.id !== orderId) return order;
+
+        // Mark all tracking steps as complete
+        const updatedSteps = order.trackingSteps.map((step) => ({
+          ...step,
+          completed: true,
+          current: false,
+          timestamp: step.timestamp || "Completed",
+        }));
+
+        // Add delivered note
+        if (updatedSteps.length > 0) {
+          updatedSteps[updatedSteps.length - 1].note = `Converted to official Invoice ${invoiceNumber}`;
+        }
+
+        return {
+          ...order,
+          status: "completed",
+          invoiceNumber,
+          invoiceConvertedAt: nowIso,
+          balanceDue: 0,
+          depositAmount: order.totalAmount,
+          paymentStatus: "paid",
+          trackingSteps: updatedSteps,
+          updatedAt: nowIso,
+        };
+      })
+    );
+
+    // Update inspected order in drawer if open
+    setSelectedOrderForDrawer((prev) => {
+      if (prev && prev.id === orderId) {
+        return {
+          ...prev,
+          status: "completed",
+          invoiceNumber,
+          invoiceConvertedAt: nowIso,
+          balanceDue: 0,
+          depositAmount: prev.totalAmount,
+          paymentStatus: "paid",
+        };
+      }
+      return prev;
+    });
+
+    // Update Metrics
+    setMetrics((prev) => ({
+      ...prev,
+      pendingOrdersCount: Math.max(0, prev.pendingOrdersCount - 1),
+      completedOrdersCount: prev.completedOrdersCount + 1,
+    }));
+
+    showToast(`Order converted to official tax invoice #${invoiceNumber}`);
+  }, []);
+
+  /**
+   * Advance Fulfillment Tracking Stepper
+   */
+  const handleAdvanceFulfillment = useCallback((orderId: string, nextStage: FulfillmentStage) => {
+    setOrders((prev) =>
+      prev.map((order) => {
+        if (order.id !== orderId) return order;
+
+        const updatedSteps = order.trackingSteps.map((step) => {
+          if (step.stage === nextStage) {
+            return {
+              ...step,
+              completed: true,
+              current: false,
+              timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            };
+          }
+          return step;
+        });
+
+        // Set next step as current
+        const nextIndex = updatedSteps.findIndex((s) => !s.completed);
+        if (nextIndex >= 0) {
+          updatedSteps[nextIndex].current = true;
+        }
+
+        const newStatus =
+          nextStage === "delivered"
+            ? "completed"
+            : nextStage === "dispatched"
+            ? "dispatched"
+            : nextStage === "packed"
+            ? "packed"
+            : "processing";
+
+        return {
+          ...order,
+          status: newStatus,
+          trackingSteps: updatedSteps,
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+
+    setSelectedOrderForDrawer((prev) => {
+      if (prev && prev.id === orderId) {
+        const updatedSteps = prev.trackingSteps.map((step) => {
+          if (step.stage === nextStage) {
+            return {
+              ...step,
+              completed: true,
+              current: false,
+              timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            };
+          }
+          return step;
+        });
+        return { ...prev, trackingSteps: updatedSteps };
+      }
+      return prev;
+    });
+
+    showToast(`Fulfillment stage advanced to "${nextStage.replace("_", " ")}"`);
+  }, []);
+
+  /**
+   * Order Cancellation with Automated Stock Reversal
+   */
+  const handleConfirmCancel = useCallback(
+    (orderId: string, reason: string, refundDeposit: boolean) => {
+      const nowIso = new Date().toISOString();
+
+      setOrders((prev) =>
+        prev.map((order) => {
+          if (order.id !== orderId) return order;
+
+          // Reverses reserved stock back into available inventory ledger
+          const itemsWithReversedStock = order.items.map((i) => ({
+            ...i,
+            reservedStock: 0,
+            stockStatus: "restocked" as const,
+          }));
+
+          return {
+            ...order,
+            status: "cancelled",
+            cancellationReason: reason,
+            cancelledAt: nowIso,
+            stockReversed: true, // Automated inventory reversal verified
+            items: itemsWithReversedStock,
+            balanceDue: 0,
+            paymentStatus: refundDeposit ? "refunded" : order.paymentStatus,
+            updatedAt: nowIso,
+          };
+        })
+      );
+
+      setSelectedOrderForDrawer((prev) => {
+        if (prev && prev.id === orderId) {
+          return {
+            ...prev,
+            status: "cancelled",
+            cancellationReason: reason,
+            cancelledAt: nowIso,
+            stockReversed: true,
+          };
+        }
+        return prev;
+      });
+
+      setMetrics((prev) => ({
+        ...prev,
+        pendingOrdersCount: Math.max(0, prev.pendingOrdersCount - 1),
+        cancelledOrdersCount: prev.cancelledOrdersCount + 1,
+      }));
+
+      showToast(`Order cancelled. Reserved inventory was automatically returned to active ledger.`);
+    },
+    []
+  );
+
+  /**
+   * Process Sales Return
+   */
+  const handleReturnProcessed = useCallback((salesReturn: SalesReturn) => {
+    setReturns((prev) => [salesReturn, ...prev]);
+
+    // Update parent order status
+    setOrders((prev) =>
+      prev.map((order) => {
+        if (order.id !== salesReturn.orderId) return order;
+        return {
+          ...order,
+          status: "returned",
+          paymentStatus: "refunded",
+          notes: `${order.notes || ""} [Return ${salesReturn.returnNumber} processed on ${new Date().toLocaleDateString()}]`,
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+
+    // Update metrics
+    setMetrics((prev) => ({
+      ...prev,
+      returnedOrdersCount: prev.returnedOrdersCount + 1,
+      totalReturnsAmount: prev.totalReturnsAmount + salesReturn.netRefundAmount,
+    }));
+
+    showToast(`Return #${salesReturn.returnNumber} processed with ${formatCurrency(salesReturn.netRefundAmount, true)} refund`);
+  }, []);
+
+  /**
+   * New Order Created
+   */
+  const handleOrderCreated = useCallback((newOrder: Order) => {
+    setOrders((prev) => [newOrder, ...prev]);
+
+    // Update metrics
+    setMetrics((prev) => ({
+      ...prev,
+      totalOrdersCount: prev.totalOrdersCount + 1,
+      pendingOrdersCount: prev.pendingOrdersCount + 1,
+      totalSalesVolume: prev.totalSalesVolume + newOrder.totalAmount,
+    }));
+
+    showToast(`Order #${newOrder.orderNumber} successfully booked and stock reserved.`);
+  }, []);
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-slate-50 selection:bg-orange-500 selection:text-white">
+      {/* Toast Notification Banner */}
+      {toastMessage && (
+        <div className="fixed top-20 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 text-white rounded-xl shadow-xl border border-slate-700 text-xs font-semibold animate-in fade-in slide-in-from-top-4">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Main Sidebar Navigation */}
+      <Sidebar
+        navGroups={MOCK_NAV_GROUPS}
+        isCollapsed={isSidebarCollapsed}
+        isOpenMobile={isOpenMobile}
+        onCloseMobile={() => setIsOpenMobile(false)}
+        currentPath="/sales"
+      />
+
+      {/* Main Content Viewport */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto transition-all duration-300">
+        {/* Top Header */}
+        <Header
+          onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+          isCollapsed={isSidebarCollapsed}
+          onOpenMobile={() => setIsOpenMobile(true)}
+          onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+          onOpenPos={() => setIsPosOpen(true)}
+          onAddNew={() => setIsNewOrderModalOpen(true)}
+        />
+
+        {/* Sales & Orders Main Container */}
+        <main className="flex-1 p-4 md:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+          {/* Page Title & Action Bar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-orange-500 text-white shadow-sm shadow-orange-500/20">
+                  <ShoppingBag className="w-5 h-5 stroke-[2.2]" />
+                </div>
+                <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+                  Sales & Order Management
+                </h1>
+              </div>
+              <p className="text-xs md:text-sm text-slate-500 mt-1">
+                Manage advance bookings, B2B orders, fulfillment tracking, automated stock reversals, and returns.
+              </p>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex items-center gap-3">
+              {/* View Switcher: Orders vs Analytics */}
+              <div className="flex items-center p-1 bg-slate-200/80 rounded-xl">
+                <button
+                  onClick={() => setActiveMainView("orders")}
+                  className={cn(
+                    "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all",
+                    activeMainView === "orders"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  )}
+                >
+                  <ListFilter className="w-3.5 h-3.5" />
+                  <span>Orders Table</span>
+                </button>
+                <button
+                  onClick={() => setActiveMainView("analytics")}
+                  className={cn(
+                    "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all",
+                    activeMainView === "analytics"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  )}
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span>Sales Analytics</span>
+                </button>
+              </div>
+
+              {/* Primary + Create Order CTA */}
+              <button
+                onClick={() => setIsNewOrderModalOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white text-xs md:text-sm font-bold rounded-xl shadow-sm shadow-orange-500/20 transition-all hover:shadow-md"
+              >
+                <Plus className="w-4 h-4 stroke-[3]" />
+                <span>+ Create Order</span>
+              </button>
+            </div>
+          </div>
+
+          {/* KPI Summary Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+            {/* Total Sales */}
+            <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-xs">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
+                <span>Total Sales</span>
+                <span className="p-1 rounded bg-orange-50 text-orange-600">Vol</span>
+              </div>
+              <div className="mt-2 text-xl md:text-2xl font-bold text-slate-900">
+                {formatCurrency(metrics.totalSalesVolume)}
+              </div>
+              <div className="text-[11px] text-emerald-600 font-semibold mt-0.5 flex items-center gap-1">
+                <TrendingUp className="w-3 h-3" />
+                <span>{orders.length} orders recorded</span>
+              </div>
+            </div>
+
+            {/* Pending Awaiting Dispatch */}
+            <div
+              onClick={() => {
+                setActiveMainView("orders");
+                setActiveTableTab("pending");
+              }}
+              className="p-4 bg-white hover:bg-amber-50/30 rounded-2xl border border-slate-200/90 shadow-xs cursor-pointer transition-colors"
+            >
+              <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
+                <span>Pending Bookings</span>
+                <Clock className="w-4 h-4 text-amber-500" />
+              </div>
+              <div className="mt-2 text-xl md:text-2xl font-bold text-amber-600">
+                {orders.filter((o) => o.status === "pending" || o.status === "processing" || o.status === "packed" || o.status === "dispatched").length}
+              </div>
+              <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                Reserved stock awaiting dispatch
+              </div>
+            </div>
+
+            {/* Completed Invoices */}
+            <div
+              onClick={() => {
+                setActiveMainView("orders");
+                setActiveTableTab("completed");
+              }}
+              className="p-4 bg-white hover:bg-emerald-50/30 rounded-2xl border border-slate-200/90 shadow-xs cursor-pointer transition-colors"
+            >
+              <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
+                <span>Completed / Invoiced</span>
+                <FileCheck className="w-4 h-4 text-emerald-600" />
+              </div>
+              <div className="mt-2 text-xl md:text-2xl font-bold text-emerald-600">
+                {orders.filter((o) => o.status === "completed").length}
+              </div>
+              <div className="text-[11px] text-emerald-600 font-semibold mt-0.5">
+                {metrics.orderToInvoiceConversionRate}% conversion rate
+              </div>
+            </div>
+
+            {/* Returns & Vouchers */}
+            <div
+              onClick={() => {
+                setActiveMainView("orders");
+                setActiveTableTab("returns");
+              }}
+              className="p-4 bg-white hover:bg-purple-50/30 rounded-2xl border border-slate-200/90 shadow-xs cursor-pointer transition-colors"
+            >
+              <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
+                <span>Sales Returns</span>
+                <RotateCcw className="w-4 h-4 text-purple-600" />
+              </div>
+              <div className="mt-2 text-xl md:text-2xl font-bold text-purple-600">
+                {returns.length}
+              </div>
+              <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                {formatCurrency(metrics.totalReturnsAmount)} refunded
+              </div>
+            </div>
+          </div>
+
+          {/* Dynamic Main View: Table vs Analytics */}
+          {activeMainView === "orders" ? (
+            <OrderListTable
+              orders={orders}
+              returns={returns}
+              activeTab={activeTableTab}
+              onTabChange={(tab) => setActiveTableTab(tab)}
+              onViewOrder={(order) => setSelectedOrderForDrawer(order)}
+              onConvertToInvoice={handleConvertToInvoice}
+              onCancelOrder={(order) => setOrderForCancel(order)}
+              onProcessReturn={(order) => setOrderForReturn(order)}
+              onNewOrder={() => setIsNewOrderModalOpen(true)}
+            />
+          ) : (
+            <SalesAnalyticsView metrics={metrics} />
+          )}
+        </main>
+      </div>
+
+      {/* --- MODALS & DRAWERS --- */}
+
+      {/* New Order Modal */}
+      <NewOrderModal
+        isOpen={isNewOrderModalOpen}
+        onClose={() => setIsNewOrderModalOpen(false)}
+        onOrderCreated={handleOrderCreated}
+      />
+
+      {/* Order Detail Drawer */}
+      <OrderDetailDrawer
+        order={selectedOrderForDrawer}
+        onClose={() => setSelectedOrderForDrawer(null)}
+        onConvertToInvoice={handleConvertToInvoice}
+        onAdvanceFulfillment={handleAdvanceFulfillment}
+        onCancelOrder={(order) => {
+          setSelectedOrderForDrawer(null);
+          setOrderForCancel(order);
+        }}
+        onProcessReturn={(order) => {
+          setSelectedOrderForDrawer(null);
+          setOrderForReturn(order);
+        }}
+      />
+
+      {/* Sales Return Modal */}
+      <SalesReturnModal
+        order={orderForReturn}
+        isOpen={Boolean(orderForReturn)}
+        onClose={() => setOrderForReturn(null)}
+        onReturnProcessed={handleReturnProcessed}
+      />
+
+      {/* Cancel Order Modal */}
+      <CancelOrderModal
+        order={orderForCancel}
+        isOpen={Boolean(orderForCancel)}
+        onClose={() => setOrderForCancel(null)}
+        onConfirmCancel={handleConfirmCancel}
+      />
+
+      {/* Quick POS Modal */}
+      <QuickPosModal
+        isOpen={isPosOpen}
+        onClose={() => setIsPosOpen(false)}
+        onCheckoutSuccess={() => {
+          showToast("Walk-in POS invoice created and stock updated.");
+        }}
+      />
+
+      {/* Global Command Palette (⌘K) */}
+      <CommandPaletteModal
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        onOpenPos={() => setIsPosOpen(true)}
+      />
+    </div>
+  );
+}

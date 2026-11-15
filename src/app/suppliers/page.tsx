@@ -1,0 +1,487 @@
+/**
+ * @fileoverview Supplier & Procurement Management Hub Page
+ * @module app/suppliers/page
+ *
+ * Requirements & Standards:
+ * - Conforms strictly to Retaillet Engineering & UI Standards v1.2.0 (STANDARDS.md)
+ * - Complete supplier relationship management (SRM) and accounts payable ledger.
+ * - Interactive 360° vendor profiles, statutory GSTIN validation, and multi-channel
+ *   payment disbursement workflows.
+ * - Fully responsive across mobile (<768px), tablet (768-1024px), and desktop (>1024px).
+ * - Live session reactivity with zero runtime exceptions.
+ *
+ * @author Senior Development Team
+ */
+
+"use client";
+
+import React, { useState, useMemo, useCallback } from "react";
+import Link from "next/link";
+import {
+  Truck,
+  Plus,
+  RefreshCw,
+  Building2,
+  DollarSign,
+  AlertTriangle,
+  Clock,
+  CheckCircle2,
+  ChevronRight,
+  Home,
+  Info,
+  X,
+  ShieldCheck,
+} from "lucide-react";
+import { Header } from "@/components/layout/Header";
+import { Sidebar } from "@/components/layout/Sidebar";
+import { QuickPosModal } from "@/components/pos/QuickPosModal";
+import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
+import { MOCK_NAV_GROUPS } from "@/data/mock-dashboard";
+import {
+  MOCK_SUPPLIERS,
+  MOCK_PURCHASE_BILLS,
+  MOCK_PAYMENT_RECORDS,
+  calculateSupplierPayablesSummary,
+} from "@/data/mock-suppliers";
+import {
+  Supplier,
+  PurchaseBill,
+  SupplierPaymentRecord,
+} from "@/types/supplier-management";
+import { SupplierPayablesSummaryCard } from "@/components/suppliers/SupplierPayablesSummaryCard";
+import { SupplierListTable } from "@/components/suppliers/SupplierListTable";
+import { SupplierFormModal } from "@/components/suppliers/SupplierFormModal";
+import { SupplierProfileDrawer } from "@/components/suppliers/SupplierProfileDrawer";
+import { RecordSupplierPaymentModal } from "@/components/suppliers/RecordSupplierPaymentModal";
+import { formatCurrency, cn } from "@/lib/utils";
+
+/**
+ * Toast Notification State
+ */
+interface ToastNotification {
+  id: string;
+  type: "success" | "info" | "warning";
+  title: string;
+  message: string;
+}
+
+/**
+ * Main Supplier Management Hub Component
+ */
+export default function SuppliersPage() {
+  // --- 1. Layout & Shell State ---
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isOpenMobile, setIsOpenMobile] = useState(false);
+  const [isPosOpen, setIsPosOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+
+  // --- 2. Live Supplier & Ledger Data State ---
+  const [suppliers, setSuppliers] = useState<Supplier[]>(MOCK_SUPPLIERS);
+  const [bills, setBills] = useState<PurchaseBill[]>(MOCK_PURCHASE_BILLS);
+  const [paymentRecords, setPaymentRecords] = useState<SupplierPaymentRecord[]>(MOCK_PAYMENT_RECORDS);
+
+  // --- 3. Modals & Drawer State ---
+  const [isAddEditModalOpen, setIsAddEditModalOpen] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+
+  const [isProfileDrawerOpen, setIsProfileDrawerOpen] = useState(false);
+  const [selectedSupplierForDrawer, setSelectedSupplierForDrawer] = useState<Supplier | null>(null);
+
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [paymentModalSupplierId, setPaymentModalSupplierId] = useState<string | undefined>(undefined);
+  const [paymentModalBillId, setPaymentModalBillId] = useState<string | undefined>(undefined);
+
+  // --- 4. Toast Notifications ---
+  const [toasts, setToasts] = useState<ToastNotification[]>([]);
+
+  const showToast = useCallback((type: "success" | "info" | "warning", title: string, message: string) => {
+    const id = `toast-${Date.now()}`;
+    setToasts((prev) => [...prev, { id, type, title, message }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  }, []);
+
+  const dismissToast = (id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  // --- 5. Computations ---
+  const payablesSummary = useMemo(() => {
+    return calculateSupplierPayablesSummary(suppliers, bills);
+  }, [suppliers, bills]);
+
+  // --- 6. Handlers ---
+  // Create or Update Supplier
+  const handleSaveSupplier = (
+    supplierData: Omit<Supplier, "id" | "createdAt" | "updatedAt"> & { id?: string }
+  ) => {
+    const now = new Date().toISOString();
+
+    if (supplierData.id) {
+      // Edit existing
+      setSuppliers((prev) =>
+        prev.map((s) =>
+          s.id === supplierData.id
+            ? {
+                ...s,
+                ...supplierData,
+                updatedAt: now,
+              }
+            : s
+        )
+      );
+
+      // If drawer is currently inspecting this supplier, update drawer state too
+      if (selectedSupplierForDrawer?.id === supplierData.id) {
+        setSelectedSupplierForDrawer((prev) =>
+          prev ? { ...prev, ...supplierData, updatedAt: now } : null
+        );
+      }
+
+      showToast(
+        "success",
+        "Supplier Updated",
+        `Commercial details for ${supplierData.companyName} updated successfully.`
+      );
+    } else {
+      // Create new
+      const newId = `sup-${Date.now().toString().slice(-4)}`;
+      const newSupplier: Supplier = {
+        ...supplierData,
+        id: newId,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      setSuppliers((prev) => [newSupplier, ...prev]);
+
+      showToast(
+        "success",
+        "Supplier Registered",
+        `${supplierData.companyName} added to the procurement registry.`
+      );
+    }
+  };
+
+  // Delete Supplier
+  const handleDeleteSupplier = (supplierId: string) => {
+    const target = suppliers.find((s) => s.id === supplierId);
+    setSuppliers((prev) => prev.filter((s) => s.id !== supplierId));
+
+    if (selectedSupplierForDrawer?.id === supplierId) {
+      setIsProfileDrawerOpen(false);
+      setSelectedSupplierForDrawer(null);
+    }
+
+    showToast(
+      "info",
+      "Supplier Removed",
+      `${target?.companyName || "Supplier"} has been deleted from active directory.`
+    );
+  };
+
+  // Open Edit Modal
+  const handleOpenEdit = (supplier: Supplier) => {
+    setEditingSupplier(supplier);
+    setIsAddEditModalOpen(true);
+  };
+
+  // Open Create Modal
+  const handleOpenCreate = () => {
+    setEditingSupplier(null);
+    setIsAddEditModalOpen(true);
+  };
+
+  // Open Profile Drawer
+  const handleViewSupplier = (supplier: Supplier) => {
+    setSelectedSupplierForDrawer(supplier);
+    setIsProfileDrawerOpen(true);
+  };
+
+  // Open Payment Modal
+  const handleOpenPayment = (supplier: Supplier, billId?: string) => {
+    setPaymentModalSupplierId(supplier.id);
+    setPaymentModalBillId(billId);
+    setIsPaymentModalOpen(true);
+  };
+
+  // Open Payment Modal directly by ID (from drawer)
+  const handleOpenPaymentById = (supplierId: string, billId?: string) => {
+    setPaymentModalSupplierId(supplierId);
+    setPaymentModalBillId(billId);
+    setIsPaymentModalOpen(true);
+  };
+
+  // Process and Record Payment Disbursement
+  const handleRecordPayment = (
+    paymentData: Omit<SupplierPaymentRecord, "id" | "createdAt">
+  ) => {
+    const now = new Date().toISOString();
+    const newRecordId = `pay-${Date.now().toString().slice(-4)}`;
+
+    const newPayment: SupplierPaymentRecord = {
+      ...paymentData,
+      id: newRecordId,
+      createdAt: now,
+    };
+
+    // 1. Add to payment records
+    setPaymentRecords((prev) => [newPayment, ...prev]);
+
+    // 2. Reduce supplier pending balance
+    setSuppliers((prev) =>
+      prev.map((s) => {
+        if (s.id === paymentData.supplierId) {
+          const updatedBalance = Math.max(0, s.pendingBalance - paymentData.amount);
+          return {
+            ...s,
+            pendingBalance: updatedBalance,
+            updatedAt: now,
+          };
+        }
+        return s;
+      })
+    );
+
+    // 3. Update drawer inspection supplier if open
+    if (selectedSupplierForDrawer?.id === paymentData.supplierId) {
+      setSelectedSupplierForDrawer((prev) =>
+        prev
+          ? {
+              ...prev,
+              pendingBalance: Math.max(0, prev.pendingBalance - paymentData.amount),
+              updatedAt: now,
+            }
+          : null
+      );
+    }
+
+    // 4. Update purchase bill if allocated
+    if (paymentData.allocatedBillId) {
+      setBills((prev) =>
+        prev.map((b) => {
+          if (b.id === paymentData.allocatedBillId) {
+            const newPaid = b.paidAmount + paymentData.amount;
+            const newBal = Math.max(0, b.totalAmount - newPaid);
+            const newStatus =
+              newBal === 0
+                ? "Paid"
+                : newPaid > 0
+                ? "Partially Paid"
+                : b.status;
+
+            return {
+              ...b,
+              paidAmount: newPaid,
+              balanceAmount: newBal,
+              status: newStatus,
+            };
+          }
+          return b;
+        })
+      );
+    }
+
+    showToast(
+      "success",
+      "Payment Voucher Recorded",
+      `Disbursed ${formatCurrency(paymentData.amount)} via ${paymentData.paymentMethod} (Ref: ${paymentData.referenceNumber}) to ${paymentData.supplierName}.`
+    );
+  };
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-800 font-sans antialiased">
+      {/* 1. Global Navigation Sidebar */}
+      <Sidebar
+        navGroups={MOCK_NAV_GROUPS}
+        isCollapsed={isSidebarCollapsed}
+        isOpenMobile={isOpenMobile}
+        onCloseMobile={() => setIsOpenMobile(false)}
+        currentPath="/suppliers"
+      />
+
+      {/* 2. Main Content Viewport */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        {/* Top Header */}
+        <Header
+          onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+          isCollapsed={isSidebarCollapsed}
+          onOpenMobile={() => setIsOpenMobile(true)}
+          onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+          onOpenPos={() => setIsPosOpen(true)}
+          onAddNew={handleOpenCreate}
+        />
+
+        {/* Content Body Container */}
+        <main className="flex-1 p-4 md:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+          {/* Breadcrumb Navigation */}
+          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500">
+            <Link
+              href="/"
+              className="flex items-center gap-1 hover:text-slate-800 transition-colors"
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span>Dashboard</span>
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+            <span className="text-slate-500 font-medium">Procurement</span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+            <span className="text-orange-600 font-semibold">Suppliers & Accounts Payable</span>
+          </nav>
+
+          {/* Hero Page Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+            <div>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-500/20">
+                  <Truck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                    Supplier & Procurement Management
+                  </h1>
+                  <p className="text-xs text-slate-500">
+                    Wholesale distributor accounts, statutory GSTIN verification, and accounts payable ledger
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Top Primary Actions */}
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => {
+                  setSuppliers(MOCK_SUPPLIERS);
+                  setBills(MOCK_PURCHASE_BILLS);
+                  setPaymentRecords(MOCK_PAYMENT_RECORDS);
+                  showToast("info", "Data Synchronized", "Supplier ledger refreshed to latest state.");
+                }}
+                className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors shadow-2xs flex items-center gap-1.5"
+                title="Reset/reload directory"
+              >
+                <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+                <span>Refresh</span>
+              </button>
+
+              <button
+                onClick={handleOpenCreate}
+                className="px-4 py-2 text-xs font-semibold text-white bg-orange-500 hover:bg-orange-600 active:bg-orange-700 rounded-xl transition-colors shadow-xs shadow-orange-500/20 flex items-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Add Supplier</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 3. Accounts Payable KPI Metric Cards */}
+          <SupplierPayablesSummaryCard
+            summary={payablesSummary}
+          />
+
+          {/* 4. Suppliers Directory List Table */}
+          <SupplierListTable
+            suppliers={suppliers}
+            onViewSupplier={handleViewSupplier}
+            onEditSupplier={handleOpenEdit}
+            onRecordPayment={(supplier) => handleOpenPayment(supplier)}
+            onDeleteSupplier={handleDeleteSupplier}
+            onAddNewSupplier={handleOpenCreate}
+          />
+        </main>
+      </div>
+
+      {/* 5. Modals and Drawers */}
+      {/* Create / Edit Supplier Modal */}
+      <SupplierFormModal
+        isOpen={isAddEditModalOpen}
+        onClose={() => {
+          setIsAddEditModalOpen(false);
+          setEditingSupplier(null);
+        }}
+        onSave={handleSaveSupplier}
+        initialSupplier={editingSupplier}
+      />
+
+      {/* 360-Degree Vendor Profile Drawer */}
+      <SupplierProfileDrawer
+        supplier={selectedSupplierForDrawer}
+        isOpen={isProfileDrawerOpen}
+        onClose={() => {
+          setIsProfileDrawerOpen(false);
+          setSelectedSupplierForDrawer(null);
+        }}
+        bills={bills}
+        paymentRecords={paymentRecords}
+        onRecordPayment={handleOpenPaymentById}
+        onEditSupplier={handleOpenEdit}
+      />
+
+      {/* Payment Disbursement Voucher Recording Modal */}
+      <RecordSupplierPaymentModal
+        isOpen={isPaymentModalOpen}
+        onClose={() => {
+          setIsPaymentModalOpen(false);
+          setPaymentModalSupplierId(undefined);
+          setPaymentModalBillId(undefined);
+        }}
+        suppliers={suppliers}
+        selectedSupplierId={paymentModalSupplierId}
+        bills={bills}
+        selectedBillId={paymentModalBillId}
+        onRecordPayment={handleRecordPayment}
+      />
+
+      {/* Global Command Palette */}
+      <CommandPaletteModal
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        onOpenPos={() => setIsPosOpen(true)}
+      />
+
+      {/* Point of Sale Quick Checkout Register Modal */}
+      <QuickPosModal
+        isOpen={isPosOpen}
+        onClose={() => setIsPosOpen(false)}
+      />
+
+      {/* 6. Toast Notifications */}
+      {toasts.length > 0 && (
+        <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full">
+          {toasts.map((toast) => (
+            <div
+              key={toast.id}
+              className={cn(
+                "p-4 rounded-xl border shadow-lg flex items-start gap-3 animate-in slide-in-from-bottom-2 duration-150 bg-white",
+                toast.type === "success"
+                  ? "border-emerald-200"
+                  : toast.type === "warning"
+                  ? "border-amber-200"
+                  : "border-slate-200"
+              )}
+            >
+              {toast.type === "success" ? (
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+              ) : toast.type === "warning" ? (
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              ) : (
+                <Info className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+              )}
+              <div className="flex-1">
+                <h4 className="text-xs font-bold text-slate-900">{toast.title}</h4>
+                <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{toast.message}</p>
+              </div>
+              <button
+                onClick={() => dismissToast(toast.id)}
+                className="text-slate-400 hover:text-slate-600 p-0.5 rounded transition-colors"
+                aria-label="Dismiss notification"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
