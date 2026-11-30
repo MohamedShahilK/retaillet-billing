@@ -44,6 +44,8 @@ import {
   WarehouseLocation,
 } from "@/types/inventory-management";
 import { formatCurrency, cn } from "@/lib/utils";
+import { useSystemHealth } from "@/context/SystemHealthContext";
+import { ServerOfflineCard } from "@/components/common/ServerOfflineCard";
 
 export interface StockMovementLedgerTableProps {
   /** Array of immutable stock movements */
@@ -132,6 +134,7 @@ export function StockMovementLedgerTable({
   onSelectProductHistory,
   className,
 }: StockMovementLedgerTableProps) {
+  const { isFullyConnected } = useSystemHealth();
   // Filter states
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState<string>("ALL");
@@ -571,22 +574,28 @@ export function StockMovementLedgerTable({
               })
             ) : (
               <tr>
-                <td colSpan={10} className="py-12 text-center text-slate-400">
-                  <div className="max-w-xs mx-auto space-y-3">
-                    <FileSpreadsheet className="w-10 h-10 mx-auto text-slate-300" />
-                    <p className="text-sm font-semibold text-slate-700">
-                      No stock movements found
-                    </p>
-                    <p className="text-xs text-slate-400">
-                      No transactions match the selected filters or search terms.
-                    </p>
-                    <button
-                      onClick={clearAllFilters}
-                      className="px-3 py-1.5 bg-orange-500 text-white text-xs font-semibold rounded-lg hover:bg-orange-600 transition-colors cursor-pointer"
-                    >
-                      Reset All Filters
-                    </button>
-                  </div>
+                <td colSpan={10} className="p-0">
+                  {!isFullyConnected ? (
+                    <ServerOfflineCard entityName="stock movements" />
+                  ) : (
+                    <div className="py-12 text-center text-slate-400">
+                      <div className="max-w-xs mx-auto space-y-3">
+                        <FileSpreadsheet className="w-10 h-10 mx-auto text-slate-300" />
+                        <p className="text-sm font-semibold text-slate-700">
+                          No stock movements found
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          No transactions match the selected filters or search terms.
+                        </p>
+                        <button
+                          onClick={clearAllFilters}
+                          className="px-3 py-1.5 bg-orange-500 text-white text-xs font-semibold rounded-lg hover:bg-orange-600 transition-colors cursor-pointer"
+                        >
+                          Reset All Filters
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </td>
               </tr>
             )}

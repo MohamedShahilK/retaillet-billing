@@ -39,6 +39,8 @@ import {
   SortOrder,
 } from "@/types/product-management";
 import { cn, formatCurrency } from "@/lib/utils";
+import { useSystemHealth } from "@/context/SystemHealthContext";
+import { ServerOfflineCard } from "@/components/common/ServerOfflineCard";
 
 export interface ProductTableProps {
   /** Filtered list of products to display */
@@ -81,6 +83,7 @@ export function ProductTable({
   onBulkDelete,
   onBulkStatusChange,
 }: ProductTableProps) {
+  const { isFullyConnected } = useSystemHealth();
   // Selected product IDs for bulk operations
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   // Open action menu product ID
@@ -257,18 +260,24 @@ export function ProductTable({
           <tbody className="divide-y divide-slate-100 text-xs">
             {products.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-16 text-center text-slate-500">
-                  <div className="max-w-xs mx-auto space-y-2">
-                    <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
-                      <ImageIcon className="w-6 h-6" />
+                <td colSpan={9} className="p-0">
+                  {!isFullyConnected ? (
+                    <ServerOfflineCard entityName="products" />
+                  ) : (
+                    <div className="py-16 text-center text-slate-500">
+                      <div className="max-w-xs mx-auto space-y-2">
+                        <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
+                          <ImageIcon className="w-6 h-6" />
+                        </div>
+                        <p className="text-sm font-bold text-slate-800">
+                          No matching products found
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          Try adjusting your live search term, category, brand, or stock status filters.
+                        </p>
+                      </div>
                     </div>
-                    <p className="text-sm font-bold text-slate-800">
-                      No matching products found
-                    </p>
-                    <p className="text-xs text-slate-400">
-                      Try adjusting your live search term, category, brand, or stock status filters.
-                    </p>
-                  </div>
+                  )}
                 </td>
               </tr>
             ) : (

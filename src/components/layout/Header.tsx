@@ -27,8 +27,11 @@ import {
   Mail,
   Settings,
   Check,
+  Server,
+  AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useSystemHealth } from "@/context/SystemHealthContext";
 
 export interface HeaderProps {
   /** Sidebar collapse toggle callback */
@@ -56,6 +59,7 @@ export function Header({
   onOpenPos,
   onAddNew,
 }: HeaderProps) {
+  const { isFullyConnected, isBackendOffline, isDbDisconnected, openModal } = useSystemHealth();
   // Store switcher state
   const [activeStore, setActiveStore] = useState("Freshmart");
   const [isStoreDropdownOpen, setIsStoreDropdownOpen] = useState(false);
@@ -124,6 +128,41 @@ export function Header({
 
       {/* Right Segment: Store Switcher + Primary Actions + Tool Icons + Profile */}
       <div className="flex items-center gap-2 sm:gap-3">
+        {/* System Health Status Badge */}
+        <button
+          onClick={openModal}
+          className={cn(
+            "flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full border transition-all cursor-pointer shadow-2xs",
+            isFullyConnected
+              ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+              : isBackendOffline
+              ? "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100 animate-pulse"
+              : "bg-orange-50 text-orange-800 border-orange-300 hover:bg-orange-100"
+          )}
+          title="Click to view System Diagnostics & Server Connection details"
+        >
+          <span className="relative flex h-2 w-2">
+            {isFullyConnected ? (
+              <>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </>
+            ) : (
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+            )}
+          </span>
+          <span className="hidden xl:inline font-semibold">
+            {isFullyConnected
+              ? "System Online"
+              : isBackendOffline
+              ? "Backend Offline (Data Safe)"
+              : "DB Waiting"}
+          </span>
+          <span className="inline xl:hidden font-semibold">
+            {isFullyConnected ? "Online" : "Offline"}
+          </span>
+        </button>
+
         {/* Multi-Store Switcher Dropdown */}
         <div className="relative">
           <button

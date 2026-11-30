@@ -12,6 +12,9 @@
 
 import type { Metadata } from "next";
 import "./globals.css";
+import { SystemHealthProvider } from "@/context/SystemHealthContext";
+import { ServerStatusBanner } from "@/components/common/ServerStatusBanner";
+import { ServerStatusModal } from "@/components/common/ServerStatusModal";
 
 export const metadata: Metadata = {
   title: "Retaillet | Enterprise Business Billing, POS & Inventory Management",
@@ -86,8 +89,14 @@ export default async function RootLayout({
 
   return (
     <html lang="en" className="antialiased h-full">
-      <body className="min-h-full bg-slate-50 text-slate-800 font-sans selection:bg-orange-500 selection:text-white">
-        {children}
+      <body className="min-h-full bg-slate-50 text-slate-800 font-sans selection:bg-orange-500 selection:text-white flex flex-col">
+        <SystemHealthProvider>
+          <ServerStatusBanner />
+          <div className="flex-1 flex flex-col min-h-0">
+            {children}
+          </div>
+          <ServerStatusModal />
+        </SystemHealthProvider>
       </body>
     </html>
   );

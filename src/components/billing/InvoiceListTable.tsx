@@ -39,6 +39,8 @@ import { Invoice, InvoiceStatus, PaymentRecord } from "@/types/billing-managemen
 import { formatINR, formatIndianDate, roundToTwo } from "@/lib/gst";
 import { GSTInvoiceViewModal } from "./GSTInvoiceViewModal";
 import { cn } from "@/lib/utils";
+import { useSystemHealth } from "@/context/SystemHealthContext";
+import { ServerOfflineCard } from "@/components/common/ServerOfflineCard";
 
 export interface InvoiceListTableProps {
   /** Array of historical invoices */
@@ -51,6 +53,7 @@ export function InvoiceListTable({
   invoices,
   onUpdateInvoices,
 }: InvoiceListTableProps) {
+  const { isFullyConnected } = useSystemHealth();
   // --- 1. State Hooks ---
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<InvoiceStatus | "ALL">("ALL");
@@ -388,11 +391,17 @@ export function InvoiceListTable({
             <tbody className="divide-y divide-slate-100">
               {filteredInvoices.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-slate-400">
-                    <FileText className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-                    <p className="font-semibold text-slate-600">
-                      No invoices found matching criteria.
-                    </p>
+                  <td colSpan={7} className="p-0">
+                    {!isFullyConnected ? (
+                      <ServerOfflineCard entityName="invoices" />
+                    ) : (
+                      <div className="p-8 text-center text-slate-400">
+                        <FileText className="w-8 h-8 mx-auto text-slate-300 mb-2" />
+                        <p className="font-semibold text-slate-600">
+                          No invoices found matching criteria.
+                        </p>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ) : (

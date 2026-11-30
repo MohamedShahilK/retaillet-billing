@@ -37,6 +37,8 @@ import {
 } from "lucide-react";
 import { Customer, CustomerType } from "@/types/customer-management";
 import { cn, formatCurrency } from "@/lib/utils";
+import { useSystemHealth } from "@/context/SystemHealthContext";
+import { ServerOfflineCard } from "@/components/common/ServerOfflineCard";
 
 /**
  * Props for CustomerListTable
@@ -68,6 +70,7 @@ export function CustomerListTable({
   onRecordPayment,
   onAddNewCustomer,
 }: CustomerListTableProps) {
+  const { isFullyConnected } = useSystemHealth();
   // --- 1. Filter & Search State ---
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState<CustomerType | "ALL">("ALL");
@@ -340,25 +343,31 @@ export function CustomerListTable({
           <tbody className="divide-y divide-slate-100">
             {sortedCustomers.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-12 text-center">
-                  <div className="max-w-xs mx-auto space-y-3">
-                    <div className="w-12 h-12 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center mx-auto">
-                      <UserX className="w-6 h-6" />
+                <td colSpan={7} className="p-0">
+                  {!isFullyConnected ? (
+                    <ServerOfflineCard entityName="customers" />
+                  ) : (
+                    <div className="py-12 text-center">
+                      <div className="max-w-xs mx-auto space-y-3">
+                        <div className="w-12 h-12 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center mx-auto">
+                          <UserX className="w-6 h-6" />
+                        </div>
+                        <div className="text-sm font-bold text-slate-800">
+                          No Customers Found
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          No customer records match your current filter parameters. Try clearing search or register a new customer profile.
+                        </p>
+                        <button
+                          onClick={onAddNewCustomer}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold text-xs shadow-xs transition-colors"
+                        >
+                          <PlusCircle className="w-4 h-4" />
+                          <span>+ Add New Customer</span>
+                        </button>
+                      </div>
                     </div>
-                    <div className="text-sm font-bold text-slate-800">
-                      No Customers Found
-                    </div>
-                    <p className="text-xs text-slate-500">
-                      No customer records match your current filter parameters. Try clearing search or register a new customer profile.
-                    </p>
-                    <button
-                      onClick={onAddNewCustomer}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold text-xs shadow-xs transition-colors"
-                    >
-                      <PlusCircle className="w-4 h-4" />
-                      <span>+ Add New Customer</span>
-                    </button>
-                  </div>
+                  )}
                 </td>
               </tr>
             ) : (

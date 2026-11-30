@@ -48,6 +48,8 @@ import {
   SalesReturn,
 } from "@/types/sales-management";
 import { formatCurrency, cn } from "@/lib/utils";
+import { useSystemHealth } from "@/context/SystemHealthContext";
+import { ServerOfflineCard } from "@/components/common/ServerOfflineCard";
 
 export interface OrderListTableProps {
   /** Master list of all orders */
@@ -84,6 +86,7 @@ export function OrderListTable({
   onProcessReturn,
   onNewOrder,
 }: OrderListTableProps) {
+  const { isFullyConnected } = useSystemHealth();
   // --- 1. Filter & Search State ---
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<OrderType | "all">("all");
@@ -649,24 +652,30 @@ export function OrderListTable({
             <tbody className="divide-y divide-slate-100 text-sm">
               {filteredOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-14 text-center">
-                    <div className="max-w-xs mx-auto space-y-2">
-                      <div className="w-12 h-12 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center mx-auto">
-                        <ShoppingBag className="w-6 h-6 stroke-[1.5]" />
+                  <td colSpan={8} className="p-0">
+                    {!isFullyConnected ? (
+                      <ServerOfflineCard entityName="sales orders" />
+                    ) : (
+                      <div className="py-14 text-center">
+                        <div className="max-w-xs mx-auto space-y-2">
+                          <div className="w-12 h-12 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center mx-auto">
+                            <ShoppingBag className="w-6 h-6 stroke-[1.5]" />
+                          </div>
+                          <h4 className="font-semibold text-slate-800 text-base">No orders found</h4>
+                          <p className="text-xs text-slate-400">
+                            {searchQuery
+                              ? "Try adjusting your search criteria or channel filters."
+                              : "There are currently no orders under this filter category."}
+                          </p>
+                          <button
+                            onClick={onNewOrder}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors mt-2"
+                          >
+                            Create New Order
+                          </button>
+                        </div>
                       </div>
-                      <h4 className="font-semibold text-slate-800 text-base">No orders found</h4>
-                      <p className="text-xs text-slate-400">
-                        {searchQuery
-                          ? "Try adjusting your search criteria or channel filters."
-                          : "There are currently no orders under this filter category."}
-                      </p>
-                      <button
-                        onClick={onNewOrder}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors mt-2"
-                      >
-                        Create New Order
-                      </button>
-                    </div>
+                    )}
                   </td>
                 </tr>
               ) : (
