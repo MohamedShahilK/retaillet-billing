@@ -39,6 +39,8 @@ import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal"
 import { LowStockAlertCard } from "@/components/inventory/LowStockAlertCard";
 import { OutOfStockReportModal } from "@/components/inventory/OutOfStockReportModal";
 import { ProductStockHistoryDrawer } from "@/components/inventory/ProductStockHistoryDrawer";
+import { ServerOfflineView } from "@/components/common/ServerOfflineView";
+import { useSystemHealth } from "@/context/SystemHealthContext";
 import { getProductStockLifecycle } from "@/lib/stock-ledger-utils";
 import { retailletApi } from "@/lib/api";
 import { stockLedgerStore } from "@/lib/stock-ledger-store";
@@ -50,6 +52,7 @@ import {
 import { formatCurrency, cn } from "@/lib/utils";
 
 export default function LowStockReplenishmentPage() {
+  const { isFullyConnected } = useSystemHealth();
   // Navigation & Shell
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isOpenMobile, setIsOpenMobile] = useState(false);
@@ -269,8 +272,11 @@ export default function LowStockReplenishmentPage() {
           onAddNew={() => setIsReportModalOpen(true)}
         />
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
-          {/* Breadcrumb & Header */}
+        {!isFullyConnected ? (
+          <ServerOfflineView pageTitle="Low Stock & Replenishment" />
+        ) : (
+          <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+            {/* Breadcrumb & Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
@@ -565,6 +571,7 @@ export default function LowStockReplenishmentPage() {
             </div>
           )}
         </main>
+        )}
       </div>
 
       {/* Out of Stock & Replenishment Report Modal */}

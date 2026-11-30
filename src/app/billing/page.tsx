@@ -26,11 +26,14 @@ import {
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { BillingTerminal } from "@/components/billing/BillingTerminal";
+import { ServerOfflineView } from "@/components/common/ServerOfflineView";
+import { useSystemHealth } from "@/context/SystemHealthContext";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
 import { Invoice } from "@/types/billing-management";
 
 export default function BillingPage() {
+  const { isFullyConnected } = useSystemHealth();
   // --- 1. Layout State ---
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isOpenMobile, setIsOpenMobile] = useState(false);
@@ -89,11 +92,15 @@ export default function BillingPage() {
         </div>
 
         {/* Primary Interactive Billing Terminal */}
-        <main className="flex-1 overflow-hidden">
-          <BillingTerminal
-            onInvoiceCreated={(inv) => setLastCreatedInvoice(inv)}
-          />
-        </main>
+        {!isFullyConnected ? (
+          <ServerOfflineView pageTitle="POS Billing Register" />
+        ) : (
+          <main className="flex-1 overflow-hidden">
+            <BillingTerminal
+              onInvoiceCreated={(inv) => setLastCreatedInvoice(inv)}
+            />
+          </main>
+        )}
       </div>
 
       {/* Global Command Palette */}

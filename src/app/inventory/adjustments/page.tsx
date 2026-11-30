@@ -40,6 +40,8 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
 import { StockAdjustmentModal } from "@/components/inventory/StockAdjustmentModal";
+import { ServerOfflineView } from "@/components/common/ServerOfflineView";
+import { useSystemHealth } from "@/context/SystemHealthContext";
 import { stockLedgerStore } from "@/lib/stock-ledger-store";
 import {
   StockAdjustment,
@@ -139,6 +141,7 @@ function getStatusBadge(status: StockAdjustmentStatus) {
 }
 
 export default function StockAdjustmentsPage() {
+  const { isFullyConnected } = useSystemHealth();
   // Navigation & Shell
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isOpenMobile, setIsOpenMobile] = useState(false);
@@ -247,8 +250,11 @@ export default function StockAdjustmentsPage() {
           onAddNew={() => setIsAdjustmentModalOpen(true)}
         />
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
-          {/* Breadcrumb & Header */}
+        {!isFullyConnected ? (
+          <ServerOfflineView pageTitle="Stock Adjustments" />
+        ) : (
+          <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+            {/* Breadcrumb & Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
@@ -620,6 +626,7 @@ export default function StockAdjustmentsPage() {
             </div>
           </div>
         </main>
+        )}
       </div>
 
       {/* Stock Adjustment Modal */}

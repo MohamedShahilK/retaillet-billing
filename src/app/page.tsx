@@ -32,6 +32,7 @@ import { OverallInfoCard } from "@/components/dashboard/OverallInfoCard";
 import { CustomerOverviewCard } from "@/components/dashboard/CustomerOverviewCard";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
+import { ServerOfflineView } from "@/components/common/ServerOfflineView";
 import { cn, formatCurrency } from "@/lib/utils";
 import { retailletApi, SystemHealthStatus } from "@/lib/api";
 import {
@@ -422,8 +423,11 @@ export default function DashboardPage() {
         />
 
         {/* Dashboard Main Scrollable Area */}
-        <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
-          {/* 1. Low Stock Notice Alert Banner */}
+        {!healthStatus?.isBackendConnected ? (
+          <ServerOfflineView pageTitle="Dashboard" onRetry={() => loadDashboardData(true)} />
+        ) : (
+          <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+            {/* 1. Low Stock Notice Alert Banner */}
           {lowStockAlert && (
             <StockAlertBanner
               alert={lowStockAlert}
@@ -665,6 +669,7 @@ export default function DashboardPage() {
             </div>
           </div>
         </main>
+        )}
       </div>
 
       {/* Interactive Quick POS Terminal Modal */}

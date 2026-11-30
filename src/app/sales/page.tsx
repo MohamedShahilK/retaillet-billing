@@ -43,6 +43,8 @@ import { OrderDetailDrawer } from "@/components/sales/OrderDetailDrawer";
 import { SalesReturnModal } from "@/components/sales/SalesReturnModal";
 import { CancelOrderModal } from "@/components/sales/CancelOrderModal";
 import { SalesAnalyticsView } from "@/components/sales/SalesAnalyticsView";
+import { ServerOfflineView } from "@/components/common/ServerOfflineView";
+import { useSystemHealth } from "@/context/SystemHealthContext";
 import {
   Order,
   SalesReturn,
@@ -66,6 +68,7 @@ const INITIAL_SALES_METRICS: SalesMetrics = {
 };
 
 export default function SalesManagementPage() {
+  const { isFullyConnected } = useSystemHealth();
   // --- 1. Layout State ---
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isOpenMobile, setIsOpenMobile] = useState(false);
@@ -365,8 +368,11 @@ export default function SalesManagementPage() {
         />
 
         {/* Sales & Orders Main Container */}
-        <main className="flex-1 p-4 md:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
-          {/* Page Title & Action Bar */}
+        {!isFullyConnected ? (
+          <ServerOfflineView pageTitle="Sales & Orders" />
+        ) : (
+          <main className="flex-1 p-4 md:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+            {/* Page Title & Action Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2.5">
@@ -518,6 +524,7 @@ export default function SalesManagementPage() {
             <SalesAnalyticsView metrics={metrics} />
           )}
         </main>
+        )}
       </div>
 
       {/* --- MODALS & DRAWERS --- */}

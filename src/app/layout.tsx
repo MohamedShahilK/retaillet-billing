@@ -14,7 +14,6 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { SystemHealthProvider } from "@/context/SystemHealthContext";
 import { ServerStatusBanner } from "@/components/common/ServerStatusBanner";
-import { ServerStatusModal } from "@/components/common/ServerStatusModal";
 
 export const metadata: Metadata = {
   title: "Retaillet | Enterprise Business Billing, POS & Inventory Management",
@@ -72,9 +71,6 @@ async function probeAndLogConnectionStatus(): Promise<void> {
     console.log(
       "  PostgreSQL DB:    \x1b[31m[ WAITING ]\x1b[0m      Backend required"
     );
-    console.log(
-      "  Start Backend:    \x1b[36mcd backend; .\\.venv\\Scripts\\Activate.ps1; uvicorn app.main:app --reload\x1b[0m"
-    );
     console.log("\x1b[33m==============================================================\x1b[0m\n");
   }
 }
@@ -95,7 +91,6 @@ export default async function RootLayout({
           <div className="flex-1 flex flex-col min-h-0">
             {children}
           </div>
-          <ServerStatusModal />
         </SystemHealthProvider>
       </body>
     </html>

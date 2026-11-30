@@ -40,6 +40,7 @@ import { CustomerFormModal } from "@/components/customers/CustomerFormModal";
 import { CustomerProfileDrawer } from "@/components/customers/CustomerProfileDrawer";
 import { RecordCustomerPaymentModal } from "@/components/customers/RecordCustomerPaymentModal";
 import { OutstandingDuesCard } from "@/components/customers/OutstandingDuesCard";
+import { ServerOfflineView } from "@/components/common/ServerOfflineView";
 import { calculateOutstandingDuesSummary } from "@/lib/customer-utils";
 import {
   Customer,
@@ -252,8 +253,11 @@ export default function CustomersPage() {
         />
 
         {/* Main Content Viewport */}
-        <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
-          {/* Breadcrumb & Title Navigation Bar */}
+        {!isLiveApi ? (
+          <ServerOfflineView pageTitle="Customers & CRM" onRetry={() => loadCustomers(true)} />
+        ) : (
+          <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+            {/* Breadcrumb & Title Navigation Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
@@ -458,6 +462,7 @@ export default function CustomersPage() {
             />
           </div>
         </main>
+        )}
       </div>
 
       {/* Customer 360-Degree Profile Slide-Over Drawer */}

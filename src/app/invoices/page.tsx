@@ -26,11 +26,14 @@ import {
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { InvoiceListTable } from "@/components/billing/InvoiceListTable";
+import { ServerOfflineView } from "@/components/common/ServerOfflineView";
+import { useSystemHealth } from "@/context/SystemHealthContext";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
 import { Invoice } from "@/types/billing-management";
 
 export default function InvoicesPage() {
+  const { isFullyConnected } = useSystemHealth();
   // --- 1. Layout State ---
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isOpenMobile, setIsOpenMobile] = useState(false);
@@ -95,14 +98,18 @@ export default function InvoicesPage() {
         </div>
 
         {/* Content Container */}
-        <main className="flex-1 p-4 md:p-6 overflow-y-auto">
-          <div className="max-w-7xl mx-auto">
-            <InvoiceListTable
-              invoices={invoices}
-              onUpdateInvoices={(updated) => setInvoices(updated)}
-            />
-          </div>
-        </main>
+        {!isFullyConnected ? (
+          <ServerOfflineView pageTitle="Invoices Ledger" />
+        ) : (
+          <main className="flex-1 p-4 md:p-6 overflow-y-auto">
+            <div className="max-w-7xl mx-auto">
+              <InvoiceListTable
+                invoices={invoices}
+                onUpdateInvoices={(updated) => setInvoices(updated)}
+              />
+            </div>
+          </main>
+        )}
       </div>
 
       {/* Global Command Palette */}

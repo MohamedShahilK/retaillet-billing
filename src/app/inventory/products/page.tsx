@@ -48,6 +48,7 @@ import { ProductFormModal } from "@/components/products/ProductFormModal";
 import { BarcodeViewModal } from "@/components/products/BarcodeViewModal";
 import { StockAdjustmentModal } from "@/components/products/StockAdjustmentModal";
 import { CategoryBrandUnitManagerModal } from "@/components/products/CategoryBrandUnitManagerModal";
+import { ServerOfflineView } from "@/components/common/ServerOfflineView";
 import { retailletApi, BackendProduct } from "@/lib/api";
 import {
   Product,
@@ -522,8 +523,11 @@ export default function ProductsManagementPage() {
           onAddNew={handleAddNewProduct}
         />
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
-          {/* Top Breadcrumb & Page Title Header */}
+        {!isLiveApi ? (
+          <ServerOfflineView pageTitle="Product Catalog" onRetry={() => loadBackendProducts()} />
+        ) : (
+          <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+            {/* Top Breadcrumb & Page Title Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
@@ -769,6 +773,7 @@ export default function ProductsManagementPage() {
             onBulkStatusChange={handleBulkStatusChange}
           />
         </main>
+        )}
       </div>
 
       {/* 6. Product Creation & Edit Modal */}

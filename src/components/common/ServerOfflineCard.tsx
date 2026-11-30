@@ -15,7 +15,6 @@ import {
   Database,
   RefreshCw,
   ShieldCheck,
-  Terminal,
 } from "lucide-react";
 import { useSystemHealth } from "@/context/SystemHealthContext";
 import { cn } from "@/lib/utils";
@@ -96,14 +95,6 @@ export function ServerOfflineCard({
             className={cn("w-3.5 h-3.5", isChecking && "animate-spin")}
           />
           <span>{isChecking ? "Testing..." : "Retry Connection"}</span>
-        </button>
-
-        <button
-          onClick={openModal}
-          className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors flex items-center gap-1.5 cursor-pointer"
-        >
-          <Terminal className="w-3.5 h-3.5 text-slate-500" />
-          <span>Start Server Guide</span>
         </button>
       </div>
     </div>

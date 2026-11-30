@@ -19,7 +19,6 @@ import {
   ShieldCheck,
   ChevronRight,
   X,
-  Terminal,
 } from "lucide-react";
 import { useSystemHealth } from "@/context/SystemHealthContext";
 import { cn } from "@/lib/utils";
@@ -135,21 +134,6 @@ export function ServerStatusBanner() {
               className={cn("w-3.5 h-3.5", isChecking && "animate-spin text-rose-600")}
             />
             <span>{isChecking ? "Checking..." : "Retry Connection"}</span>
-          </button>
-
-          {/* Diagnostic Guide Modal Button */}
-          <button
-            onClick={openModal}
-            className={cn(
-              "px-3 py-1.5 text-xs font-bold text-white rounded-lg shadow-xs transition-all flex items-center gap-1 cursor-pointer active:scale-98",
-              isBackendDown
-                ? "bg-rose-600 hover:bg-rose-700 shadow-rose-600/20"
-                : "bg-amber-600 hover:bg-amber-700 shadow-amber-600/20"
-            )}
-          >
-            <Terminal className="w-3.5 h-3.5" />
-            <span>How to Start Server</span>
-            <ChevronRight className="w-3.5 h-3.5" />
           </button>
 
           {/* Dismiss button */}

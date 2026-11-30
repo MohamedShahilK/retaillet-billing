@@ -43,6 +43,8 @@ import {
   SupplierPaymentRecord,
 } from "@/types/supplier-management";
 import { SupplierPayablesSummaryCard } from "@/components/suppliers/SupplierPayablesSummaryCard";
+import { ServerOfflineView } from "@/components/common/ServerOfflineView";
+import { useSystemHealth } from "@/context/SystemHealthContext";
 import { SupplierListTable } from "@/components/suppliers/SupplierListTable";
 import { SupplierFormModal } from "@/components/suppliers/SupplierFormModal";
 import { SupplierProfileDrawer } from "@/components/suppliers/SupplierProfileDrawer";
@@ -63,6 +65,7 @@ interface ToastNotification {
  * Main Supplier Management Hub Component
  */
 export default function SuppliersPage() {
+  const { isFullyConnected } = useSystemHealth();
   // --- 1. Layout & Shell State ---
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isOpenMobile, setIsOpenMobile] = useState(false);
@@ -307,8 +310,11 @@ export default function SuppliersPage() {
         />
 
         {/* Content Body Container */}
-        <main className="flex-1 p-4 md:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
-          {/* Breadcrumb Navigation */}
+        {!isFullyConnected ? (
+          <ServerOfflineView pageTitle="Suppliers & SRM" />
+        ) : (
+          <main className="flex-1 p-4 md:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+            {/* Breadcrumb Navigation */}
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500">
             <Link
               href="/"
@@ -379,6 +385,7 @@ export default function SuppliersPage() {
             onAddNewSupplier={handleOpenCreate}
           />
         </main>
+        )}
       </div>
 
       {/* 5. Modals and Drawers */}

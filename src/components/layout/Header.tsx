@@ -130,16 +130,16 @@ export function Header({
       <div className="flex items-center gap-2 sm:gap-3">
         {/* System Health Status Badge */}
         <button
-          onClick={openModal}
+          onClick={() => {}}
           className={cn(
-            "flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full border transition-all cursor-pointer shadow-2xs",
+            "flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full border transition-all shadow-2xs",
             isFullyConnected
-              ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
               : isBackendOffline
-              ? "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100 animate-pulse"
-              : "bg-orange-50 text-orange-800 border-orange-300 hover:bg-orange-100"
+              ? "bg-amber-50 text-amber-800 border-amber-300 animate-pulse"
+              : "bg-orange-50 text-orange-800 border-orange-300"
           )}
-          title="Click to view System Diagnostics & Server Connection details"
+          title={isFullyConnected ? "System Online" : "Server Connection Issue"}
         >
           <span className="relative flex h-2 w-2">
             {isFullyConnected ? (

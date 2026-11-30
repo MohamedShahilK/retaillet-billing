@@ -35,11 +35,14 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
 import { OrderType, PaymentMethod, CustomerInfo, CatalogProduct } from "@/types/sales-management";
+import { ServerOfflineView } from "@/components/common/ServerOfflineView";
+import { useSystemHealth } from "@/context/SystemHealthContext";
 import { retailletApi } from "@/lib/api";
 import { formatCurrency, cn } from "@/lib/utils";
 
 export default function NewOrderPage() {
   const router = useRouter();
+  const { isFullyConnected } = useSystemHealth();
 
   // --- Layout State ---
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -214,8 +217,11 @@ export default function NewOrderPage() {
           onOpenPos={() => setIsPosOpen(true)}
         />
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8 max-w-5xl w-full mx-auto space-y-6">
-          {/* Breadcrumb & Navigation */}
+        {!isFullyConnected ? (
+          <ServerOfflineView pageTitle="Create New Order" />
+        ) : (
+          <main className="flex-1 p-4 md:p-6 lg:p-8 max-w-5xl w-full mx-auto space-y-6">
+            {/* Breadcrumb & Navigation */}
           <div className="flex items-center gap-3">
             <Link
               href="/sales"
@@ -474,6 +480,7 @@ export default function NewOrderPage() {
             </div>
           </form>
         </main>
+        )}
       </div>
 
       {/* POS Modal & Command Palette */}

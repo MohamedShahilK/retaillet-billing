@@ -37,6 +37,8 @@ import { StockMovementLedgerTable } from "@/components/inventory/StockMovementLe
 import { StockValuationCard } from "@/components/inventory/StockValuationCard";
 import { StockAdjustmentModal } from "@/components/inventory/StockAdjustmentModal";
 import { ProductStockHistoryDrawer } from "@/components/inventory/ProductStockHistoryDrawer";
+import { ServerOfflineView } from "@/components/common/ServerOfflineView";
+import { useSystemHealth } from "@/context/SystemHealthContext";
 import {
   DEFAULT_WAREHOUSES,
   calculateRealtimeStockValuation,
@@ -51,6 +53,7 @@ import {
 import { formatCompact, formatCurrency, cn } from "@/lib/utils";
 
 export default function StockLedgerPage() {
+  const { isFullyConnected } = useSystemHealth();
   // Navigation & Modal Shell States
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isOpenMobile, setIsOpenMobile] = useState(false);
@@ -139,8 +142,11 @@ export default function StockLedgerPage() {
           onAddNew={() => setIsAdjustmentModalOpen(true)}
         />
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
-          {/* Breadcrumbs & Header Section */}
+        {!isFullyConnected ? (
+          <ServerOfflineView pageTitle="Stock Movement Audit Ledger" />
+        ) : (
+          <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+            {/* Breadcrumbs & Header Section */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
@@ -298,6 +304,7 @@ export default function StockLedgerPage() {
             />
           </div>
         </main>
+        )}
       </div>
 
       {/* Slide-out Product Lifecycle Timeline Drawer */}
