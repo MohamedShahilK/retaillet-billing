@@ -48,13 +48,6 @@ import { ProductFormModal } from "@/components/products/ProductFormModal";
 import { BarcodeViewModal } from "@/components/products/BarcodeViewModal";
 import { StockAdjustmentModal } from "@/components/products/StockAdjustmentModal";
 import { CategoryBrandUnitManagerModal } from "@/components/products/CategoryBrandUnitManagerModal";
-import {
-  MOCK_PRODUCTS,
-  MOCK_CATEGORIES,
-  MOCK_BRANDS,
-  MOCK_UNITS,
-} from "@/data/mock-products";
-import { MOCK_NAV_GROUPS } from "@/data/mock-dashboard";
 import { retailletApi, BackendProduct } from "@/lib/api";
 import {
   Product,
@@ -81,10 +74,10 @@ export default function ProductsManagementPage() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
   // --- 2. Master Catalog & Taxonomy State ---
-  const [products, setProducts] = useState<Product[]>(MOCK_PRODUCTS);
-  const [categories, setCategories] = useState<ProductCategory[]>(MOCK_CATEGORIES);
-  const [brands, setBrands] = useState<ProductBrand[]>(MOCK_BRANDS);
-  const [units, setUnits] = useState<ProductUnit[]>(MOCK_UNITS);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<ProductCategory[]>([]);
+  const [brands, setBrands] = useState<ProductBrand[]>([]);
+  const [units, setUnits] = useState<ProductUnit[]>([]);
 
   // --- 3. Backend Synchronization State ---
   const [isLoading, setIsLoading] = useState(false);
@@ -123,39 +116,35 @@ export default function ProductsManagementPage() {
     setTimeout(() => setToastMessage(null), 3500);
   }, []);
 
-  // --- 6. Fetch Products from FastAPI Backend (with fallback) ---
+  // --- 6. Fetch Products from FastAPI Backend ---
   const loadBackendProducts = useCallback(async () => {
     setIsLoading(true);
     try {
       const res = await retailletApi.getProducts({ limit: 100 });
-      if (res.isLive && res.data && res.data.length > 0) {
+      if (res.isLive && res.data) {
         // Map backend entities to frontend strict Product type
         const mappedProducts: Product[] = res.data.map((bp: BackendProduct) => {
-          // match or fallback category
           const category =
-            categories.find((c) => c.id === bp.category?.id) ||
-            categories[0] || {
-              id: "cat-general",
+            categories.find((c) => c.id === bp.category?.id) || {
+              id: bp.category?.id || "cat-general",
               name: bp.category?.name || "General",
               code: bp.category?.code || "GEN",
               isActive: true,
             };
 
           const brand =
-            brands.find((b) => b.id === bp.brand?.id) ||
-            brands[0] || {
-              id: "brand-general",
+            brands.find((b) => b.id === bp.brand?.id) || {
+              id: bp.brand?.id || "brand-general",
               name: bp.brand?.name || "Generic",
               code: bp.brand?.code || "GEN",
               isActive: true,
             };
 
           const unit =
-            units.find((u) => u.id === bp.unit?.id) ||
-            units[0] || {
-              id: "unit-pcs",
-              name: "Piece",
-              shortCode: "pcs",
+            units.find((u) => u.id === bp.unit?.id) || {
+              id: bp.unit?.id || "unit-pcs",
+              name: bp.unit?.name || "Piece",
+              shortCode: bp.unit?.short_code || "pcs",
               allowDecimals: false,
               isActive: true,
             };
@@ -183,7 +172,6 @@ export default function ProductsManagementPage() {
 
         setProducts(mappedProducts);
         setIsLiveApi(true);
-        showToast("Synchronized catalog with FastAPI backend");
       } else {
         setIsLiveApi(false);
       }
@@ -192,7 +180,7 @@ export default function ProductsManagementPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [categories, brands, units, showToast]);
+  }, [categories, brands, units]);
 
   useEffect(() => {
     loadBackendProducts();
@@ -521,7 +509,6 @@ export default function ProductsManagementPage() {
         isOpenMobile={isOpenMobile}
         onCloseMobile={() => setIsOpenMobile(false)}
         currentPath="/inventory/products"
-        navGroups={MOCK_NAV_GROUPS}
       />
 
       {/* 2. Main Application Area */}

@@ -42,7 +42,7 @@ import {
   CustomerPurchaseRecord,
   CustomerPaymentReceipt,
 } from "@/types/customer-management";
-import { calculateCustomerKPIs } from "@/data/mock-customers";
+import { calculateCustomerKPIs } from "@/lib/customer-utils";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 /**

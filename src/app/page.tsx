@@ -1,14 +1,11 @@
 /**
- * @fileoverview Main Executive Dashboard Page for Retaillet
+ * @fileoverview Main Executive Dashboard Page for Retaillet Business Billing & ERP
  * @module app/page
  *
  * Requirements & Standards:
- * - Conforms to Retaillet UI Standards v1.2.0 (STANDARDS.md)
- * - Directly integrated with FastAPI backend endpoints (/api/v1/dashboard/*, /api/v1/products/low-stock)
- * - Real-time synchronization with POS checkout transactions
- * - Resilient fallback to high-fidelity mock data when backend is starting or offline
- * - Fully responsive across mobile, tablet, and desktop tiers
- * - Accessible global keyboard shortcuts (⌘K for command palette)
+ * - Conforms to Retaillet UI & Engineering Standards v1.2.0 (STANDARDS.md)
+ * - Pure live REST data with zero mock or fallback data
+ * - Real-time metrics from FastAPI backend & PostgreSQL database
  *
  * @author Senior Development Team
  */
@@ -19,12 +16,11 @@ import React, { useState, useEffect, useCallback } from "react";
 import {
   Calendar,
   ChevronDown,
-  Check,
-  Wifi,
-  WifiOff,
   RefreshCw,
-  Database,
   AlertTriangle,
+  Database,
+  Server,
+  Check,
 } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -36,15 +32,6 @@ import { OverallInfoCard } from "@/components/dashboard/OverallInfoCard";
 import { CustomerOverviewCard } from "@/components/dashboard/CustomerOverviewCard";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
-import {
-  MOCK_PRIMARY_METRICS,
-  MOCK_SECONDARY_METRICS,
-  MOCK_SALES_PURCHASE_DATA,
-  MOCK_OVERALL_INFO,
-  MOCK_CUSTOMER_OVERVIEW,
-  MOCK_LOW_STOCK_ALERT,
-  MOCK_NAV_GROUPS,
-} from "@/data/mock-dashboard";
 import { cn, formatCurrency } from "@/lib/utils";
 import { retailletApi, SystemHealthStatus } from "@/lib/api";
 import {
@@ -55,6 +42,111 @@ import {
   CustomerOverviewData,
   LowStockAlertItem,
 } from "@/types/dashboard";
+
+const INITIAL_PRIMARY_METRICS: PrimaryMetricCard[] = [
+  {
+    id: "total-sales",
+    title: "Total Sales",
+    value: formatCurrency(0),
+    trend: "0%",
+    trendDirection: "up",
+    iconName: "FileText",
+    bgColor: "bg-[#F97316]",
+    accentColor: "bg-white/20 text-white",
+  },
+  {
+    id: "total-sales-return",
+    title: "Total Sales Return",
+    value: formatCurrency(0),
+    trend: "0%",
+    trendDirection: "down",
+    iconName: "RefreshCw",
+    bgColor: "bg-[#1E293B]",
+    accentColor: "bg-white/20 text-white",
+  },
+  {
+    id: "total-purchase",
+    title: "Total Purchase",
+    value: formatCurrency(0),
+    trend: "0%",
+    trendDirection: "up",
+    iconName: "Gift",
+    bgColor: "bg-[#0D9488]",
+    accentColor: "bg-white/20 text-white",
+  },
+  {
+    id: "total-purchase-return",
+    title: "Total Purchase Return",
+    value: formatCurrency(0),
+    trend: "0%",
+    trendDirection: "up",
+    iconName: "Shield",
+    bgColor: "bg-[#2563EB]",
+    accentColor: "bg-white/20 text-white",
+  },
+];
+
+const INITIAL_SECONDARY_METRICS: SecondaryMetricCard[] = [
+  {
+    id: "profit",
+    title: "Profit",
+    value: formatCurrency(0),
+    changeText: "0% vs Last Month",
+    trendDirection: "up",
+    iconName: "Layers",
+    iconBgColor: "bg-emerald-50",
+    iconColor: "text-emerald-500",
+    linkText: "View All",
+  },
+  {
+    id: "invoice-due",
+    title: "Invoice Due",
+    value: formatCurrency(0),
+    changeText: "0% vs Last Month",
+    trendDirection: "down",
+    iconName: "Clock",
+    iconBgColor: "bg-teal-50",
+    iconColor: "text-teal-500",
+    linkText: "View All",
+  },
+  {
+    id: "net-sales",
+    title: "Net Sales",
+    value: formatCurrency(0),
+    changeText: "0% vs Last Month",
+    trendDirection: "up",
+    iconName: "Crosshair",
+    iconBgColor: "bg-orange-50",
+    iconColor: "text-orange-500",
+    linkText: "View All",
+  },
+  {
+    id: "total-payment-returns",
+    title: "Total Payment Returns",
+    value: formatCurrency(0),
+    changeText: "0% vs Last Month",
+    trendDirection: "down",
+    iconName: "Hash",
+    iconBgColor: "bg-purple-50",
+    iconColor: "text-purple-500",
+    linkText: "View All",
+  },
+];
+
+const INITIAL_OVERALL_INFO: OverallInformation = {
+  suppliers: 0,
+  customers: 0,
+  orders: 0,
+};
+
+const INITIAL_CUSTOMER_OVERVIEW: CustomerOverviewData = {
+  firstTimeCount: "0",
+  firstTimeTrend: "0%",
+  returningCount: "0",
+  returningTrend: "0%",
+  firstTimePercent: 0,
+  returningPercent: 0,
+};
 
 /**
  * Main Retaillet Dashboard Page
@@ -84,16 +176,16 @@ export default function DashboardPage() {
   const [isHealthPopoverOpen, setIsHealthPopoverOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Live Data State initialized with reference mock defaults
-  const [primaryMetrics, setPrimaryMetrics] = useState<PrimaryMetricCard[]>(MOCK_PRIMARY_METRICS);
-  const [secondaryMetrics, setSecondaryMetrics] = useState<SecondaryMetricCard[]>(MOCK_SECONDARY_METRICS);
-  const [salesPurchaseData, setSalesPurchaseData] = useState<MonthlySalesPurchase[]>(MOCK_SALES_PURCHASE_DATA);
-  const [overallInfo, setOverallInfo] = useState<OverallInformation>(MOCK_OVERALL_INFO);
-  const [customerOverview, setCustomerOverview] = useState<CustomerOverviewData>(MOCK_CUSTOMER_OVERVIEW);
-  const [lowStockAlert, setLowStockAlert] = useState<LowStockAlertItem>(MOCK_LOW_STOCK_ALERT);
+  // Live Data State initialized with clean zero baselines
+  const [primaryMetrics, setPrimaryMetrics] = useState<PrimaryMetricCard[]>(INITIAL_PRIMARY_METRICS);
+  const [secondaryMetrics, setSecondaryMetrics] = useState<SecondaryMetricCard[]>(INITIAL_SECONDARY_METRICS);
+  const [salesPurchaseData, setSalesPurchaseData] = useState<MonthlySalesPurchase[]>([]);
+  const [overallInfo, setOverallInfo] = useState<OverallInformation>(INITIAL_OVERALL_INFO);
+  const [customerOverview, setCustomerOverview] = useState<CustomerOverviewData>(INITIAL_CUSTOMER_OVERVIEW);
+  const [lowStockAlert, setLowStockAlert] = useState<LowStockAlertItem | null>(null);
 
   /**
-   * Loads live metrics from the FastAPI backend with graceful fallback
+   * Loads live metrics from the FastAPI backend
    */
   const loadDashboardData = useCallback(async (manual = false) => {
     if (manual) setIsRefreshing(true);
@@ -119,25 +211,23 @@ export default function DashboardPage() {
             retailletApi.getLowStockProducts(),
           ]);
 
-      // Map Live Primary & Secondary KPIs if data exists
-      if (kpiRes.data) {
-        const kpis = kpiRes.data;
-        const totalSalesNum = Number(kpis.total_sales) || 0;
-        const totalPurchaseNum = Number(kpis.total_purchase) || 0;
-        const salesReturnNum = Number(kpis.sales_return) || 0;
-        const purchaseReturnNum = Number(kpis.purchase_return) || 0;
-        const profitNum = Number(kpis.gross_profit) || 0;
-        const dueNum = Number(kpis.invoice_due) || 0;
-        const netSalesNum = Number(kpis.net_sales) || 0;
+        // Map Live Primary & Secondary KPIs
+        if (kpiRes.data) {
+          const kpis = kpiRes.data;
+          const totalSalesNum = Number(kpis.total_sales) || 0;
+          const totalPurchaseNum = Number(kpis.total_purchase) || 0;
+          const salesReturnNum = Number(kpis.sales_return) || 0;
+          const purchaseReturnNum = Number(kpis.purchase_return) || 0;
+          const profitNum = Number(kpis.gross_profit) || 0;
+          const dueNum = Number(kpis.invoice_due) || 0;
+          const netSalesNum = Number(kpis.net_sales) || 0;
 
-        // If database has non-zero records, hydrate the cards with live data
-        if (totalSalesNum > 0 || totalPurchaseNum > 0 || dueNum > 0) {
           setPrimaryMetrics([
             {
               id: "total-sales",
               title: "Total Sales",
               value: formatCurrency(totalSalesNum),
-              trend: "+22%",
+              trend: "0%",
               trendDirection: "up",
               iconName: "FileText",
               bgColor: "bg-[#F97316]",
@@ -147,7 +237,7 @@ export default function DashboardPage() {
               id: "total-sales-return",
               title: "Total Sales Return",
               value: formatCurrency(salesReturnNum),
-              trend: "-22%",
+              trend: "0%",
               trendDirection: "down",
               iconName: "RefreshCw",
               bgColor: "bg-[#1E293B]",
@@ -157,7 +247,7 @@ export default function DashboardPage() {
               id: "total-purchase",
               title: "Total Purchase",
               value: formatCurrency(totalPurchaseNum),
-              trend: "+22%",
+              trend: "0%",
               trendDirection: "up",
               iconName: "Gift",
               bgColor: "bg-[#0D9488]",
@@ -167,7 +257,7 @@ export default function DashboardPage() {
               id: "total-purchase-return",
               title: "Total Purchase Return",
               value: formatCurrency(purchaseReturnNum),
-              trend: "+22%",
+              trend: "0%",
               trendDirection: "up",
               iconName: "Shield",
               bgColor: "bg-[#2563EB]",
@@ -180,7 +270,7 @@ export default function DashboardPage() {
               id: "profit",
               title: "Profit",
               value: formatCurrency(profitNum),
-              changeText: "+35% vs Last Month",
+              changeText: "0% vs Last Month",
               trendDirection: "up",
               iconName: "Layers",
               iconBgColor: "bg-emerald-50",
@@ -191,7 +281,7 @@ export default function DashboardPage() {
               id: "invoice-due",
               title: "Invoice Due",
               value: formatCurrency(dueNum),
-              changeText: "-19% vs Last Month",
+              changeText: "0% vs Last Month",
               trendDirection: "down",
               iconName: "Clock",
               iconBgColor: "bg-teal-50",
@@ -202,7 +292,7 @@ export default function DashboardPage() {
               id: "net-sales",
               title: "Net Sales",
               value: formatCurrency(netSalesNum),
-              changeText: "+41% vs Last Month",
+              changeText: "0% vs Last Month",
               trendDirection: "up",
               iconName: "Crosshair",
               iconBgColor: "bg-orange-50",
@@ -213,7 +303,7 @@ export default function DashboardPage() {
               id: "total-payment-returns",
               title: "Total Payment Returns",
               value: formatCurrency(purchaseReturnNum),
-              changeText: "-20% vs Last Month",
+              changeText: "0% vs Last Month",
               trendDirection: "down",
               iconName: "Hash",
               iconBgColor: "bg-purple-50",
@@ -222,15 +312,10 @@ export default function DashboardPage() {
             },
           ]);
         }
-      }
 
-      // Map Live Chart Series if data points contain values
-      if (chartRes.data && chartRes.data.data.length > 0) {
-        const points = chartRes.data.data;
-        const hasValues = points.some(
-          (p) => Number(p.sales) > 0 || Number(p.purchase) > 0
-        );
-        if (hasValues) {
+        // Map Live Chart Series
+        if (chartRes.data?.data) {
+          const points = chartRes.data.data;
           const mappedChart: MonthlySalesPurchase[] = points.map((p) => ({
             month: p.label,
             sales: Math.round(Number(p.sales) / 1000) || 0,
@@ -238,48 +323,43 @@ export default function DashboardPage() {
           }));
           setSalesPurchaseData(mappedChart);
         }
-      }
 
-      // Map Live Overall Counts
-      if (overallRes.data && overallRes.data.total_products > 0) {
-        setOverallInfo({
-          suppliers: overallRes.data.total_suppliers,
-          customers: overallRes.data.total_customers,
-          orders: overallRes.data.total_invoices,
-        });
-      }
+        // Map Live Overall Counts
+        if (overallRes.data) {
+          setOverallInfo({
+            suppliers: overallRes.data.total_suppliers || 0,
+            customers: overallRes.data.total_customers || 0,
+            orders: overallRes.data.total_invoices || 0,
+          });
+        }
 
-      // Map Live Customer Retention Analytics
-      if (customerRes.data && customerRes.data.total_customers > 0) {
-        const c = customerRes.data;
-        setCustomerOverview({
-          firstTimeCount: String(c.total_customers - c.active_customers),
-          firstTimeTrend: "+15%",
-          returningCount: String(c.active_customers),
-          returningTrend: "+28%",
-          firstTimePercent: Math.max(
-            15,
-            Math.round(100 - c.repeat_customer_rate)
-          ),
-          returningPercent: Math.max(
-            20,
-            Math.round(c.repeat_customer_rate)
-          ),
-        });
-      }
+        // Map Live Customer Retention Analytics
+        if (customerRes.data) {
+          const c = customerRes.data;
+          setCustomerOverview({
+            firstTimeCount: String(Math.max(0, c.total_customers - c.active_customers)),
+            firstTimeTrend: "0%",
+            returningCount: String(c.active_customers || 0),
+            returningTrend: "0%",
+            firstTimePercent: Math.max(0, Math.round(100 - (c.repeat_customer_rate || 0))),
+            returningPercent: Math.max(0, Math.round(c.repeat_customer_rate || 0)),
+          });
+        }
 
-      // Map Live Low-Stock Item if any items are under threshold
-      if (lowStockRes.data && lowStockRes.data.length > 0) {
-        const first = lowStockRes.data[0];
-        setLowStockAlert({
-          id: first.id,
-          productName: first.name,
-          currentStock: Number(first.current_stock) || 0,
-          threshold: Number(first.low_stock_threshold) || 5,
-        });
+        // Map Live Low-Stock Item if any items are under threshold
+        if (lowStockRes.data && lowStockRes.data.length > 0) {
+          const first = lowStockRes.data[0];
+          setLowStockAlert({
+            id: first.id,
+            productName: first.name,
+            currentStock: Number(first.current_stock) || 0,
+            threshold: Number(first.low_stock_threshold) || 5,
+          });
+        } else {
+          setLowStockAlert(null);
+        }
       }
-    }
-  } catch {
+    } catch {
       setHealthStatus({
         isBackendConnected: false,
         isDatabaseConnected: false,
@@ -294,7 +374,6 @@ export default function DashboardPage() {
   useEffect(() => {
     loadDashboardData();
 
-    // Always actively probe backend and database connectivity in the background
     const interval = setInterval(() => {
       retailletApi.checkHealth().then((health) => {
         setHealthStatus(health);
@@ -304,14 +383,19 @@ export default function DashboardPage() {
     return () => clearInterval(interval);
   }, [loadDashboardData]);
 
-  // Global Keyboard Listener (⌘K / Ctrl+K)
+  // Global Keyboard Shortcuts (Ctrl+K for Command Palette, Ctrl+P for POS)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
         setIsCommandPaletteOpen((prev) => !prev);
       }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        setIsPosOpen((prev) => !prev);
+      }
     };
+
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
@@ -320,7 +404,6 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-slate-50 flex">
       {/* Primary Collapsible Sidebar */}
       <Sidebar
-        navGroups={MOCK_NAV_GROUPS}
         isCollapsed={isSidebarCollapsed}
         isOpenMobile={isOpenMobile}
         onCloseMobile={() => setIsOpenMobile(false)}
@@ -328,45 +411,47 @@ export default function DashboardPage() {
       />
 
       {/* Main Content Workspace */}
-      <div className="flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out">
-        {/* Sticky Top Header */}
+      <div className="flex-1 flex flex-col min-w-0 transition-all duration-300">
+        {/* Top Sticky Header */}
         <Header
-          onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+          onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
           isCollapsed={isSidebarCollapsed}
           onOpenMobile={() => setIsOpenMobile(true)}
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
           onOpenPos={() => setIsPosOpen(true)}
-          onAddNew={() => setIsCommandPaletteOpen(true)}
         />
 
-        {/* Dashboard Scrollable Body */}
+        {/* Dashboard Main Scrollable Area */}
         <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
           {/* 1. Low Stock Notice Alert Banner */}
-          <StockAlertBanner
-            alert={lowStockAlert}
-            onAddStock={(id) => {
-              alert(`Opening replenishment order for product ID: ${id}`);
-            }}
-          />
+          {lowStockAlert && (
+            <StockAlertBanner
+              alert={lowStockAlert}
+              onAddStock={() => {
+                setIsPosOpen(true);
+              }}
+            />
+          )}
 
-          {/* 2. Welcome Admin Header & Date Range Action */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* 2. Welcome Title & Date Range Action Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
             <div>
               <div className="flex items-center gap-3">
-                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900">
+                <h1 className="text-xl md:text-2xl font-black text-slate-800 tracking-tight">
                   Welcome, Admin
                 </h1>
-                {/* Live Backend & Database Connection Diagnostic Indicator */}
+
+                {/* Live Backend & Database Health Indicator */}
                 <div className="relative">
                   <button
                     onClick={() => setIsHealthPopoverOpen(!isHealthPopoverOpen)}
                     className={cn(
-                      "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer shadow-2xs",
+                      "flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer shadow-2xs",
                       healthStatus?.isBackendConnected && healthStatus?.isDatabaseConnected
                         ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
                         : healthStatus?.isBackendConnected && !healthStatus?.isDatabaseConnected
-                        ? "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
-                        : "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200"
+                        ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
+                        : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"
                     )}
                     title="Click to view live Backend & Database connection status"
                   >
@@ -388,36 +473,34 @@ export default function DashboardPage() {
                       </>
                     ) : healthStatus?.isBackendConnected && !healthStatus?.isDatabaseConnected ? (
                       <>
-                        <AlertTriangle className="w-3 h-3 text-amber-600" />
-                        <span>FastAPI Live | DB Disconnected</span>
+                        <Server className="w-3 h-3 text-amber-600" />
+                        <span>FastAPI OK (DB Pending)</span>
                       </>
                     ) : (
                       <>
-                        <WifiOff className="w-3 h-3 text-slate-500" />
-                        <span>Local Standalone</span>
+                        <Server className="w-3 h-3 text-slate-400" />
+                        <span>Backend Offline</span>
                       </>
                     )}
-                    <ChevronDown className="w-3 h-3 opacity-60" />
                   </button>
 
-                  {/* Popover Diagnostic Panel */}
+                  {/* System Architecture Connectivity Popover */}
                   {isHealthPopoverOpen && (
-                    <div className="absolute left-0 mt-2 w-80 bg-white border border-slate-200 rounded-xl shadow-xl p-3 z-50 text-xs animate-in fade-in zoom-in-95 duration-150">
-                      <div className="font-bold text-slate-900 pb-2 border-b border-slate-100 flex items-center justify-between">
-                        <span>Connection Diagnostic</span>
-                        <button
-                          onClick={() => {
-                            loadDashboardData(true);
-                            setIsHealthPopoverOpen(false);
-                          }}
-                          className="text-orange-600 hover:underline font-medium text-[11px] cursor-pointer"
-                        >
-                          Check Now
-                        </button>
+                    <div className="absolute left-0 mt-2 w-80 bg-white border border-slate-200 rounded-xl shadow-xl p-4 z-40 animate-in fade-in zoom-in-95 duration-150">
+                      <div className="flex items-center justify-between pb-2 border-b border-slate-100 mb-3">
+                        <div className="flex items-center gap-1.5">
+                          <Database className="w-4 h-4 text-orange-500" />
+                          <h4 className="font-bold text-slate-800 text-xs uppercase tracking-wider">
+                            System Infrastructure
+                          </h4>
+                        </div>
+                        <span className="text-[10px] text-slate-400">
+                          {healthStatus?.checkedAt ? new Date(healthStatus.checkedAt).toLocaleTimeString() : "Probing..."}
+                        </span>
                       </div>
 
-                      <div className="mt-2.5 space-y-2">
-                        {/* 1. FastAPI Backend Server */}
+                      <div className="space-y-2.5 text-xs">
+                        {/* FastAPI Service Node */}
                         <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
                           <div className="flex items-center gap-2">
                             <span
@@ -443,7 +526,7 @@ export default function DashboardPage() {
                           </span>
                         </div>
 
-                        {/* 2. PostgreSQL Database */}
+                        {/* PostgreSQL Database Service Node */}
                         <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
                           <div className="flex items-center gap-2">
                             <span
@@ -481,20 +564,29 @@ export default function DashboardPage() {
                             </div>
                           </div>
                         )}
-
-                        <div className="text-[10px] text-slate-400 pt-1 flex items-center justify-between">
-                          <span>Auto-polls every 8s</span>
-                          <span>Checked: {healthStatus?.checkedAt?.toLocaleTimeString() || "just now"}</span>
-                        </div>
                       </div>
+
+                      {/* Manual Sync Trigger */}
+                      <button
+                        onClick={() => {
+                          loadDashboardData(true);
+                          setIsHealthPopoverOpen(false);
+                        }}
+                        className="mt-3 w-full py-1.5 px-3 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <RefreshCw className={cn("w-3 h-3", isRefreshing && "animate-spin")} />
+                        <span>Re-test Connectivity & Refresh KPIs</span>
+                      </button>
                     </div>
                   )}
                 </div>
+
+                {/* Refresh KPIs Icon */}
                 <button
                   onClick={() => loadDashboardData(true)}
                   disabled={isRefreshing}
-                  title="Refresh live metrics from backend"
-                  className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+                  title="Refresh KPI Metrics"
                 >
                   <RefreshCw
                     className={cn(
@@ -507,7 +599,7 @@ export default function DashboardPage() {
               <p className="text-sm font-medium text-slate-500 mt-0.5">
                 You have{" "}
                 <span className="font-semibold text-orange-600">
-                  {overallInfo.orders > 0 ? `${overallInfo.orders} Invoices` : "200+ Orders"}
+                  {overallInfo.orders} Invoices
                 </span>
                 , Today
               </p>

@@ -39,11 +39,8 @@ import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal"
 import { LowStockAlertCard } from "@/components/inventory/LowStockAlertCard";
 import { OutOfStockReportModal } from "@/components/inventory/OutOfStockReportModal";
 import { ProductStockHistoryDrawer } from "@/components/inventory/ProductStockHistoryDrawer";
-import { MOCK_NAV_GROUPS } from "@/data/mock-dashboard";
-import {
-  MOCK_LOW_STOCK_ITEMS,
-  getProductStockLifecycle,
-} from "@/data/mock-stock-ledger";
+import { getProductStockLifecycle } from "@/lib/stock-ledger-utils";
+import { retailletApi } from "@/lib/api";
 import { stockLedgerStore } from "@/lib/stock-ledger-store";
 import {
   LowStockItem,
@@ -59,12 +56,57 @@ export default function LowStockReplenishmentPage() {
   const [isPosOpen, setIsPosOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
-  // Low stock items state with reactive stock balance recalculation
-  const [items, setItems] = useState<LowStockItem[]>(MOCK_LOW_STOCK_ITEMS);
+  // Low stock items state
+  const [items, setItems] = useState<LowStockItem[]>([]);
   const [viewMode, setViewMode] = useState<"GRID" | "LIST">("GRID");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUrgency, setSelectedUrgency] = useState<string>("ALL");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+
+  useEffect(() => {
+    async function fetchLowStock() {
+      try {
+        const res = await retailletApi.getLowStockProducts();
+        if (res.data) {
+          const mapped: LowStockItem[] = res.data.map((p) => {
+            const currentStock = Number(p.current_stock) || 0;
+            const threshold = Number(p.low_stock_threshold) || 5;
+            return {
+              id: p.id,
+              productId: p.id,
+              productName: p.name,
+              sku: p.sku,
+              barcode: p.barcode || "",
+              category: p.category?.name || "General",
+              brand: p.brand?.name || "Generic",
+              currentStock,
+              minThreshold: threshold,
+              reorderQuantity: 20,
+              unitCost: Number(p.cost_price) || 0,
+              sellingPrice: Number(p.selling_price) || 0,
+              unit: p.unit?.short_code || "pcs",
+              primarySupplier: {
+                id: "sup-default",
+                name: "Primary Supplier",
+                email: "supplier@example.com",
+                leadTimeDays: 3,
+              },
+              urgency: currentStock === 0 ? "CRITICAL" : "HIGH",
+              daysOfStockRemaining: currentStock,
+              averageDailySales: 1,
+              preferredWarehouse: "Main Central Warehouse",
+              lastPurchaseDate: new Date().toISOString(),
+              lastPurchaseCost: Number(p.cost_price) || 0,
+            };
+          });
+          setItems(mapped);
+        }
+      } catch {
+        // empty fallback
+      }
+    }
+    fetchLowStock();
+  }, []);
 
   // Modals state
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -215,7 +257,6 @@ export default function LowStockReplenishmentPage() {
         isOpenMobile={isOpenMobile}
         onCloseMobile={() => setIsOpenMobile(false)}
         currentPath="/inventory/low-stock"
-        navGroups={MOCK_NAV_GROUPS}
       />
 
       <div className="flex-1 flex flex-col min-w-0">

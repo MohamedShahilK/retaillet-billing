@@ -40,13 +40,7 @@ import { CustomerFormModal } from "@/components/customers/CustomerFormModal";
 import { CustomerProfileDrawer } from "@/components/customers/CustomerProfileDrawer";
 import { RecordCustomerPaymentModal } from "@/components/customers/RecordCustomerPaymentModal";
 import { OutstandingDuesCard } from "@/components/customers/OutstandingDuesCard";
-import {
-  MOCK_CUSTOMERS,
-  MOCK_PURCHASE_RECORDS,
-  MOCK_PAYMENT_RECEIPTS,
-  calculateOutstandingDuesSummary,
-} from "@/data/mock-customers";
-import { MOCK_NAV_GROUPS } from "@/data/mock-dashboard";
+import { calculateOutstandingDuesSummary } from "@/lib/customer-utils";
 import {
   Customer,
   CustomerPurchaseRecord,
@@ -66,13 +60,9 @@ export default function CustomersPage() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
   // --- 2. Customer Management State ---
-  const [customers, setCustomers] = useState<Customer[]>(MOCK_CUSTOMERS);
-  const [purchases, setPurchases] = useState<Record<string, CustomerPurchaseRecord[]>>(
-    MOCK_PURCHASE_RECORDS
-  );
-  const [payments, setPayments] = useState<Record<string, CustomerPaymentReceipt[]>>(
-    MOCK_PAYMENT_RECEIPTS
-  );
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [purchases, setPurchases] = useState<Record<string, CustomerPurchaseRecord[]>>({});
+  const [payments, setPayments] = useState<Record<string, CustomerPaymentReceipt[]>>({});
 
   // Active interaction targets
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
@@ -93,14 +83,37 @@ export default function CustomersPage() {
   const [isLiveApi, setIsLiveApi] = useState(false);
 
   /**
-   * Loads customers from backend if available, or gracefully preserves local state
+   * Loads customers from backend
    */
   const loadCustomers = useCallback(async (showIndicator = false) => {
     if (showIndicator) setIsLoading(true);
     try {
       const res = await retailletApi.getCustomers();
-      if (res.isLive && res.data && res.data.length > 0) {
+      if (res.isLive && res.data) {
         setIsLiveApi(true);
+        const mapped: Customer[] = res.data.map((c) => ({
+          id: c.id,
+          name: c.name,
+          mobile: c.phone || "",
+          email: c.email || "",
+          billingAddress: {
+            street: c.address || "",
+            city: "",
+            state: "",
+            postalCode: "",
+            country: "India",
+          },
+          gstin: c.tax_id || undefined,
+          customerType: "Retail" as const,
+          creditLimit: Number(c.credit_limit) || 0,
+          totalPurchases: 0,
+          outstandingBalance: Number(c.current_balance) || 0,
+          loyaltyPoints: 0,
+          status: c.is_active !== false ? "Active" : "Inactive",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }));
+        setCustomers(mapped);
       } else {
         setIsLiveApi(false);
       }
@@ -222,7 +235,6 @@ export default function CustomersPage() {
         isOpenMobile={isOpenMobile}
         onCloseMobile={() => setIsOpenMobile(false)}
         currentPath="/customers"
-        navGroups={MOCK_NAV_GROUPS}
       />
 
       <div className="flex-1 flex flex-col min-w-0">

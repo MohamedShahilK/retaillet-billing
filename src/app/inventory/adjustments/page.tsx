@@ -40,7 +40,6 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
 import { StockAdjustmentModal } from "@/components/inventory/StockAdjustmentModal";
-import { MOCK_NAV_GROUPS } from "@/data/mock-dashboard";
 import { stockLedgerStore } from "@/lib/stock-ledger-store";
 import {
   StockAdjustment,
@@ -236,7 +235,6 @@ export default function StockAdjustmentsPage() {
         isOpenMobile={isOpenMobile}
         onCloseMobile={() => setIsOpenMobile(false)}
         currentPath="/inventory/adjustments"
-        navGroups={MOCK_NAV_GROUPS}
       />
 
       <div className="flex-1 flex flex-col min-w-0">

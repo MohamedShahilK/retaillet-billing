@@ -38,11 +38,11 @@ import {
   StockAdjustment,
 } from "@/types/inventory-management";
 import {
-  MOCK_WAREHOUSES,
-  MOCK_TRACKED_PRODUCTS,
+  DEFAULT_WAREHOUSES,
   TrackedProductInfo,
-} from "@/data/mock-stock-ledger";
+} from "@/lib/stock-ledger-utils";
 import { stockLedgerStore } from "@/lib/stock-ledger-store";
+import { retailletApi, BackendProduct } from "@/lib/api";
 import { formatCurrency, cn } from "@/lib/utils";
 
 export interface StockAdjustmentModalProps {
@@ -99,24 +99,57 @@ export function StockAdjustmentModal({
   initialProductId,
   onAdjustmentSuccess,
 }: StockAdjustmentModalProps) {
-  // Product catalog list
-  const productList = Object.values(MOCK_TRACKED_PRODUCTS);
+  const [productList, setProductList] = useState<TrackedProductInfo[]>([]);
+  const [warehouses] = useState<WarehouseLocation[]>(DEFAULT_WAREHOUSES);
 
   // Form State
   const [selectedProductId, setSelectedProductId] = useState<string>(
-    initialProductId || (productList[0]?.id ?? "")
+    initialProductId || ""
   );
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>(
-    MOCK_WAREHOUSES[0].id
+    DEFAULT_WAREHOUSES[0].id
   );
   const [physicalCountInput, setPhysicalCountInput] = useState<string>("");
   const [reason, setReason] = useState<StockAdjustmentReason>(
     "PHYSICAL_COUNT_DISCREPANCY"
   );
   const [notes, setNotes] = useState<string>("");
-  const [operatorName, setOperatorName] = useState<string>(
-    "John Doe (Stock Auditor)"
-  );
+  const [operatorName, setOperatorName] = useState<string>("Stock Auditor");
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let isMounted = true;
+    async function loadCatalog() {
+      try {
+        const res = await retailletApi.getProducts({ limit: 100 });
+        if (isMounted && res.data && res.data.length > 0) {
+          const mapped: TrackedProductInfo[] = res.data.map((p: BackendProduct) => ({
+            id: p.id,
+            name: p.name,
+            sku: p.sku,
+            category: p.category?.name || "General",
+            brand: p.brand?.name || "Generic",
+            unit: p.unit?.short_code || "pcs",
+            costPrice: Number(p.cost_price) || 0,
+            sellingPrice: Number(p.selling_price) || 0,
+            minThreshold: Number(p.low_stock_threshold) || 5,
+          }));
+          setProductList(mapped);
+          if (!selectedProductId && mapped[0]) {
+            setSelectedProductId(mapped[0].id);
+          }
+        }
+      } catch {
+        // safe offline
+      }
+    }
+
+    loadCatalog();
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen, selectedProductId]);
 
   // Feedback State
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -133,8 +166,7 @@ export function StockAdjustmentModal({
   }, [initialProductId]);
 
   // Selected product metadata & current system balance
-  const activeProduct: TrackedProductInfo | undefined =
-    MOCK_TRACKED_PRODUCTS[selectedProductId];
+  const activeProduct = productList.find((p) => p.id === selectedProductId);
   const systemStock = activeProduct
     ? stockLedgerStore.getProductCurrentBalance(activeProduct.id)
     : 0;
@@ -192,12 +224,12 @@ export function StockAdjustmentModal({
       return;
     }
 
-    const warehouse = MOCK_WAREHOUSES.find(
+    const warehouse = warehouses.find(
       (w) => w.id === selectedWarehouseId
     );
     const warehouseName = warehouse
       ? warehouse.name
-      : "Central Distribution Center (Bay A-C)";
+      : "Main Central Warehouse";
 
     setIsSubmitting(true);
 
@@ -378,7 +410,7 @@ export function StockAdjustmentModal({
                   onChange={(e) => setSelectedWarehouseId(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs md:text-sm text-slate-900 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all cursor-pointer"
                 >
-                  {MOCK_WAREHOUSES.map((w) => (
+                  {warehouses.map((w) => (
                     <option key={w.id} value={w.id}>
                       {w.name} ({w.city})
                     </option>

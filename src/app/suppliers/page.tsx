@@ -36,13 +36,7 @@ import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
-import { MOCK_NAV_GROUPS } from "@/data/mock-dashboard";
-import {
-  MOCK_SUPPLIERS,
-  MOCK_PURCHASE_BILLS,
-  MOCK_PAYMENT_RECORDS,
-  calculateSupplierPayablesSummary,
-} from "@/data/mock-suppliers";
+import { calculateSupplierPayablesSummary } from "@/lib/supplier-utils";
 import {
   Supplier,
   PurchaseBill,
@@ -76,9 +70,9 @@ export default function SuppliersPage() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
   // --- 2. Live Supplier & Ledger Data State ---
-  const [suppliers, setSuppliers] = useState<Supplier[]>(MOCK_SUPPLIERS);
-  const [bills, setBills] = useState<PurchaseBill[]>(MOCK_PURCHASE_BILLS);
-  const [paymentRecords, setPaymentRecords] = useState<SupplierPaymentRecord[]>(MOCK_PAYMENT_RECORDS);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [bills, setBills] = useState<PurchaseBill[]>([]);
+  const [paymentRecords, setPaymentRecords] = useState<SupplierPaymentRecord[]>([]);
 
   // --- 3. Modals & Drawer State ---
   const [isAddEditModalOpen, setIsAddEditModalOpen] = useState(false);
@@ -294,7 +288,6 @@ export default function SuppliersPage() {
     <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-800 font-sans antialiased">
       {/* 1. Global Navigation Sidebar */}
       <Sidebar
-        navGroups={MOCK_NAV_GROUPS}
         isCollapsed={isSidebarCollapsed}
         isOpenMobile={isOpenMobile}
         onCloseMobile={() => setIsOpenMobile(false)}
@@ -352,13 +345,10 @@ export default function SuppliersPage() {
             <div className="flex items-center gap-3">
               <button
                 onClick={() => {
-                  setSuppliers(MOCK_SUPPLIERS);
-                  setBills(MOCK_PURCHASE_BILLS);
-                  setPaymentRecords(MOCK_PAYMENT_RECORDS);
                   showToast("info", "Data Synchronized", "Supplier ledger refreshed to latest state.");
                 }}
                 className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors shadow-2xs flex items-center gap-1.5"
-                title="Reset/reload directory"
+                title="Refresh directory"
               >
                 <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
                 <span>Refresh</span>

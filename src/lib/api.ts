@@ -5,7 +5,7 @@
  * Requirements & Standards:
  * - Conforms to Retaillet Engineering Standards v1.2.0 (STANDARDS.md)
  * - Connects Next.js frontend to FastAPI backend endpoints (/api/v1)
- * - Resilient error handling with automatic fallback to mock data if backend is offline
+ * - Pure live REST client with zero mock or fallback data
  * - Zero uncaught runtime exceptions
  *
  * @author Senior Development Team
@@ -377,8 +377,76 @@ export const retailletApi = {
         name: string;
         email?: string;
         phone?: string;
+        address?: string;
+        tax_id?: string;
+        credit_limit?: string | number;
         current_balance: string | number;
+        is_active?: boolean;
       }>
     >(`/customers${query}`);
+  },
+
+  /**
+   * Create a new customer profile
+   */
+  async createCustomer(payload: Record<string, unknown>) {
+    return apiFetch<Record<string, unknown>>("/customers", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  /**
+   * Fetch Historical Invoices
+   */
+  async getInvoices(params?: {
+    skip?: number;
+    limit?: number;
+    payment_status?: string;
+    invoice_type?: string;
+    customer_id?: string;
+  }) {
+    const q = new URLSearchParams();
+    if (params?.skip !== undefined) q.append("skip", String(params.skip));
+    if (params?.limit !== undefined) q.append("limit", String(params.limit));
+    if (params?.payment_status) q.append("payment_status", params.payment_status);
+    if (params?.invoice_type) q.append("invoice_type", params.invoice_type);
+    if (params?.customer_id) q.append("customer_id", params.customer_id);
+
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    return apiFetch<CheckoutResponse[]>(`/invoices${qs}`);
+  },
+
+  /**
+   * Fetch Single Invoice
+   */
+  async getInvoice(id: string) {
+    return apiFetch<CheckoutResponse>(`/invoices/${id}`);
+  },
+
+  /**
+   * Create a new catalog product
+   */
+  async createProduct(payload: Record<string, unknown>) {
+    return apiFetch<BackendProduct>("/products", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  /**
+   * Record Stock Adjustment
+   */
+  async createStockAdjustment(payload: {
+    product_id: string;
+    quantity_adjusted: number;
+    reason: string;
+    notes?: string;
+    adjusted_by?: string;
+  }) {
+    return apiFetch<Record<string, unknown>>("/stock/adjustments", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 };

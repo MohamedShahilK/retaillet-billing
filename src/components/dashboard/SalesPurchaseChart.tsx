@@ -120,40 +120,46 @@ export function SalesPurchaseChart({ data }: SalesPurchaseChartProps) {
               ))}
             </div>
 
-            {/* Monthly Column Bars */}
-            {data.map((item) => {
-              const purchaseHeightPercent = Math.min((item.purchases / MAX_VALUE) * 100, 100);
-              const salesHeightPercent = Math.min((item.sales / MAX_VALUE) * 100, 100);
+            {/* Monthly Column Bars or Empty State */}
+            {data.length === 0 ? (
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 pb-6">
+                <span className="text-xs font-medium">No sales or purchase records in this period</span>
+              </div>
+            ) : (
+              data.map((item) => {
+                const purchaseHeightPercent = Math.min((item.purchases / MAX_VALUE) * 100, 100);
+                const salesHeightPercent = Math.min((item.sales / MAX_VALUE) * 100, 100);
 
-              return (
-                <div
-                  key={item.month}
-                  className="relative flex-1 flex flex-col items-center h-full justify-end group cursor-pointer"
-                  onMouseEnter={() => setHoveredMonth(item)}
-                  onMouseLeave={() => setHoveredMonth(null)}
-                >
-                  {/* Stacked / Overlay Bar Container */}
-                  <div className="relative w-full max-w-[28px] h-full flex items-end justify-center">
-                    {/* Background Bar: Purchase (Light Peach) */}
-                    <div
-                      style={{ height: `${purchaseHeightPercent}%` }}
-                      className="w-full bg-[#FFD7BE]/80 rounded-t-lg transition-all duration-300 group-hover:bg-[#FFD7BE]"
-                    />
+                return (
+                  <div
+                    key={item.month}
+                    className="relative flex-1 flex flex-col items-center h-full justify-end group cursor-pointer"
+                    onMouseEnter={() => setHoveredMonth(item)}
+                    onMouseLeave={() => setHoveredMonth(null)}
+                  >
+                    {/* Stacked / Overlay Bar Container */}
+                    <div className="relative w-full max-w-[28px] h-full flex items-end justify-center">
+                      {/* Background Bar: Purchase (Light Peach) */}
+                      <div
+                        style={{ height: `${purchaseHeightPercent}%` }}
+                        className="w-full bg-[#FFD7BE]/80 rounded-t-lg transition-all duration-300 group-hover:bg-[#FFD7BE]"
+                      />
 
-                    {/* Foreground Bar: Sales (Vibrant Orange) */}
-                    <div
-                      style={{ height: `${salesHeightPercent}%` }}
-                      className="absolute bottom-0 w-full bg-[#F97316] rounded-t-lg transition-all duration-300 group-hover:bg-orange-600 shadow-2xs"
-                    />
+                      {/* Foreground Bar: Sales (Vibrant Orange) */}
+                      <div
+                        style={{ height: `${salesHeightPercent}%` }}
+                        className="absolute bottom-0 w-full bg-[#F97316] rounded-t-lg transition-all duration-300 group-hover:bg-orange-600 shadow-2xs"
+                      />
+                    </div>
+
+                    {/* X-Axis Month Label */}
+                    <span className="mt-2 text-[11px] font-medium text-slate-400 group-hover:text-slate-800 transition-colors">
+                      {item.month}
+                    </span>
                   </div>
-
-                  {/* X-Axis Month Label */}
-                  <span className="mt-2 text-[11px] font-medium text-slate-400 group-hover:text-slate-800 transition-colors">
-                    {item.month}
-                  </span>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </div>
       </div>

@@ -13,7 +13,7 @@
 
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   X,
   Plus,
@@ -39,12 +39,9 @@ import {
   OrderType,
   PaymentMethod,
   CustomerInfo,
-} from "@/types/sales-management";
-import {
-  CATALOG_PRODUCTS,
-  MOCK_CUSTOMERS,
   CatalogProduct,
-} from "@/data/mock-sales-orders";
+} from "@/types/sales-management";
+import { retailletApi } from "@/lib/api";
 import { formatCurrency, cn } from "@/lib/utils";
 
 export interface NewOrderModalProps {
@@ -77,13 +74,76 @@ export function NewOrderModal({
   onOrderCreated,
 }: NewOrderModalProps) {
   // --- 1. Customer State ---
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("cust-1");
+  const [customers, setCustomers] = useState<CustomerInfo[]>([]);
+  const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
   const [isNewCustomer, setIsNewCustomer] = useState(false);
   const [customName, setCustomName] = useState("");
   const [customEmail, setCustomEmail] = useState("");
   const [customPhone, setCustomPhone] = useState("");
   const [customCompany, setCustomCompany] = useState("");
   const [customAddress, setCustomAddress] = useState("");
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let isMounted = true;
+    async function loadCustomersAndCatalog() {
+      try {
+        const [custRes, prodRes] = await Promise.all([
+          retailletApi.getCustomers(),
+          retailletApi.getProducts({ limit: 100 }),
+        ]);
+
+        if (isMounted) {
+          if (custRes.data && custRes.data.length > 0) {
+            const mappedCusts: CustomerInfo[] = custRes.data.map((c) => ({
+              id: c.id,
+              name: c.name,
+              email: c.email || "",
+              phone: c.phone || "",
+              company: "",
+              customerType: "retail",
+              shippingAddress: c.address
+                ? {
+                    street: c.address,
+                    city: "",
+                    state: "",
+                    zipCode: "",
+                    country: "India",
+                  }
+                : undefined,
+            }));
+            setCustomers(mappedCusts);
+            setSelectedCustomerId(mappedCusts[0].id);
+            setIsNewCustomer(false);
+          } else {
+            setIsNewCustomer(true);
+          }
+
+          if (prodRes.data && prodRes.data.length > 0) {
+            const mappedCatalog: CatalogProduct[] = prodRes.data.map((p) => ({
+              id: p.id,
+              name: p.name,
+              sku: p.sku,
+              category: p.category?.name || "General",
+              unitPrice: Number(p.selling_price) || 0,
+              availableStock: Number(p.current_stock) || 0,
+              taxRate: (Number(p.tax_rate) || 18) / 100,
+            }));
+            setCatalog(mappedCatalog);
+          }
+        }
+      } catch {
+        // Safe offline
+      }
+    }
+
+    loadCustomersAndCatalog();
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen]);
 
   // --- 2. Order Metadata & Logistics State ---
   const [orderType, setOrderType] = useState<OrderType>("advance_booking");
@@ -95,39 +155,16 @@ export function NewOrderModal({
   const [shippingMethod, setShippingMethod] = useState<
     "standard_delivery" | "express_courier" | "store_pickup" | "freight_cargo"
   >("standard_delivery");
-  const [shippingAddress, setShippingAddress] = useState("742 Evergreen Terrace, Springfield, IL 62704");
-  const [shippingFee, setShippingFee] = useState<number>(15.0);
+  const [shippingAddress, setShippingAddress] = useState("");
+  const [shippingFee, setShippingFee] = useState<number>(0);
 
   // --- 3. Line Items State ---
   const [productSearch, setProductSearch] = useState("");
-  const [lineItems, setLineItems] = useState<DraftLineItem[]>([
-    {
-      productId: "prod-7",
-      name: "Ergonomic Lumbar Office Chair",
-      sku: "FURN-CHAIR-ERGO",
-      category: "Office & Furniture",
-      unitPrice: 289.0,
-      availableStock: 14,
-      quantity: 2,
-      taxRate: 0.07,
-      discount: 0,
-    },
-    {
-      productId: "prod-3",
-      name: "Arabica Dark Roast Coffee 250g",
-      sku: "COF-ARB-250",
-      category: "Beverages",
-      unitPrice: 8.5,
-      availableStock: 35,
-      quantity: 4,
-      taxRate: 0.05,
-      discount: 0,
-    },
-  ]);
+  const [lineItems, setLineItems] = useState<DraftLineItem[]>([]);
 
   // --- 4. Payment & Deposit State ---
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("credit_card");
-  const [depositAmount, setDepositAmount] = useState<number>(200.0);
+  const [depositAmount, setDepositAmount] = useState<number>(0);
   const [notes, setNotes] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -163,15 +200,15 @@ export function NewOrderModal({
 
   // Filter Catalog for Adding Items
   const filteredCatalog = useMemo(() => {
-    if (!productSearch.trim()) return CATALOG_PRODUCTS;
+    if (!productSearch.trim()) return catalog;
     const q = productSearch.toLowerCase();
-    return CATALOG_PRODUCTS.filter(
+    return catalog.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q)
     );
-  }, [productSearch]);
+  }, [productSearch, catalog]);
 
   if (!isOpen) return null;
 
@@ -262,7 +299,7 @@ export function NewOrderModal({
         },
       };
     } else {
-      const found = MOCK_CUSTOMERS.find((c) => c.id === selectedCustomerId);
+      const found = customers.find((c) => c.id === selectedCustomerId);
       if (!found) {
         setErrorMessage("Please select a valid customer.");
         return;
@@ -470,7 +507,7 @@ export function NewOrderModal({
                     value={selectedCustomerId}
                     onChange={(e) => {
                       setSelectedCustomerId(e.target.value);
-                      const cust = MOCK_CUSTOMERS.find((c) => c.id === e.target.value);
+                      const cust = customers.find((c) => c.id === e.target.value);
                       if (cust?.shippingAddress) {
                         setShippingAddress(
                           `${cust.shippingAddress.street}, ${cust.shippingAddress.city}, ${cust.shippingAddress.state} ${cust.shippingAddress.zipCode}`
@@ -479,7 +516,7 @@ export function NewOrderModal({
                     }}
                     className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-800 font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
                   >
-                    {MOCK_CUSTOMERS.map((cust) => (
+                    {customers.map((cust) => (
                       <option key={cust.id} value={cust.id}>
                         {cust.name} {cust.company ? `(${cust.company})` : ""} - {cust.phone}
                       </option>

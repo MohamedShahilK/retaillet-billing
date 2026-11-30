@@ -12,7 +12,7 @@
 
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -34,13 +34,8 @@ import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
-import { MOCK_NAV_GROUPS } from "@/data/mock-dashboard";
-import {
-  CATALOG_PRODUCTS,
-  MOCK_CUSTOMERS,
-  CatalogProduct,
-} from "@/data/mock-sales-orders";
-import { OrderType, PaymentMethod, CustomerInfo } from "@/types/sales-management";
+import { OrderType, PaymentMethod, CustomerInfo, CatalogProduct } from "@/types/sales-management";
+import { retailletApi } from "@/lib/api";
 import { formatCurrency, cn } from "@/lib/utils";
 
 export default function NewOrderPage() {
@@ -53,12 +48,55 @@ export default function NewOrderPage() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
   // --- Customer State ---
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("cust-1");
-  const [isNewCustomer, setIsNewCustomer] = useState(false);
+  const [customers, setCustomers] = useState<CustomerInfo[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<CatalogProduct[]>([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
+  const [isNewCustomer, setIsNewCustomer] = useState(true);
   const [customName, setCustomName] = useState("");
   const [customEmail, setCustomEmail] = useState("");
   const [customPhone, setCustomPhone] = useState("");
   const [customCompany, setCustomCompany] = useState("");
+
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const [custRes, prodRes] = await Promise.all([
+          retailletApi.getCustomers(),
+          retailletApi.getProducts({ limit: 100 }),
+        ]);
+
+        if (custRes.data && custRes.data.length > 0) {
+          const mappedCusts: CustomerInfo[] = custRes.data.map((c) => ({
+            id: c.id,
+            name: c.name,
+            email: c.email || "",
+            phone: c.phone || "",
+            company: "",
+            customerType: "retail",
+          }));
+          setCustomers(mappedCusts);
+          setSelectedCustomerId(mappedCusts[0].id);
+          setIsNewCustomer(false);
+        }
+
+        if (prodRes.data && prodRes.data.length > 0) {
+          const mappedProds: CatalogProduct[] = prodRes.data.map((p) => ({
+            id: p.id,
+            name: p.name,
+            sku: p.sku,
+            category: p.category?.name || "General",
+            unitPrice: Number(p.selling_price) || 0,
+            availableStock: Number(p.current_stock) || 0,
+            taxRate: Number(p.tax_rate) || 18,
+          }));
+          setCatalogProducts(mappedProds);
+        }
+      } catch {
+        // Handle offline cleanly
+      }
+    }
+    loadData();
+  }, []);
 
   // --- Order Metadata ---
   const [orderType, setOrderType] = useState<OrderType>("advance_booking");
@@ -160,7 +198,6 @@ export default function NewOrderPage() {
     <div className="flex h-screen overflow-hidden bg-slate-50 selection:bg-orange-500 selection:text-white">
       {/* Sidebar Navigation */}
       <Sidebar
-        navGroups={MOCK_NAV_GROUPS}
         isCollapsed={isSidebarCollapsed}
         isOpenMobile={isOpenMobile}
         onCloseMobile={() => setIsOpenMobile(false)}
@@ -264,7 +301,7 @@ export default function NewOrderPage() {
                       onChange={(e) => setSelectedCustomerId(e.target.value)}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 font-medium"
                     >
-                      {MOCK_CUSTOMERS.map((c) => (
+                      {customers.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name} {c.company ? `(${c.company})` : ""} - {c.phone}
                         </option>
@@ -343,7 +380,7 @@ export default function NewOrderPage() {
                 />
                 {productSearch.trim() && (
                   <div className="absolute top-full left-0 right-0 z-20 mt-1 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-100">
-                    {CATALOG_PRODUCTS.filter((p) =>
+                    {catalogProducts.filter((p) =>
                       p.name.toLowerCase().includes(productSearch.toLowerCase())
                     ).map((p) => (
                       <button

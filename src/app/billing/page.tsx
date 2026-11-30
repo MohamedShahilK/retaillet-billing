@@ -28,7 +28,6 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { BillingTerminal } from "@/components/billing/BillingTerminal";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
-import { MOCK_NAV_GROUPS } from "@/data/mock-dashboard";
 import { Invoice } from "@/types/billing-management";
 
 export default function BillingPage() {
@@ -47,7 +46,6 @@ export default function BillingPage() {
     <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-800 antialiased font-sans">
       {/* Responsive Navigation Sidebar */}
       <Sidebar
-        navGroups={MOCK_NAV_GROUPS}
         isCollapsed={isSidebarCollapsed}
         isOpenMobile={isOpenMobile}
         onCloseMobile={() => setIsOpenMobile(false)}

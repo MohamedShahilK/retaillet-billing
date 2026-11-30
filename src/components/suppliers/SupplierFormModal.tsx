@@ -32,7 +32,7 @@ import {
   PaymentTerms,
   SupplierStatus,
 } from "@/types/supplier-management";
-import { validateGSTIN, GST_STATE_CODES } from "@/data/mock-suppliers";
+import { validateGSTIN, GST_STATE_CODES } from "@/lib/supplier-utils";
 import { cn } from "@/lib/utils";
 
 /**

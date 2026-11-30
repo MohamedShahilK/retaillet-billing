@@ -45,7 +45,7 @@ import {
   SupplierPaymentRecord,
 } from "@/types/supplier-management";
 import { formatCurrency, cn } from "@/lib/utils";
-import { validateGSTIN } from "@/data/mock-suppliers";
+import { validateGSTIN } from "@/lib/supplier-utils";
 
 /**
  * Props definition for SupplierProfileDrawer

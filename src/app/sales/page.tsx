@@ -44,18 +44,26 @@ import { SalesReturnModal } from "@/components/sales/SalesReturnModal";
 import { CancelOrderModal } from "@/components/sales/CancelOrderModal";
 import { SalesAnalyticsView } from "@/components/sales/SalesAnalyticsView";
 import {
-  MOCK_INITIAL_ORDERS,
-  MOCK_INITIAL_RETURNS,
-  MOCK_SALES_METRICS,
-} from "@/data/mock-sales-orders";
-import { MOCK_NAV_GROUPS } from "@/data/mock-dashboard";
-import {
   Order,
   SalesReturn,
   SalesMetrics,
   FulfillmentStage,
 } from "@/types/sales-management";
 import { formatCurrency, cn } from "@/lib/utils";
+
+const INITIAL_SALES_METRICS: SalesMetrics = {
+  totalSalesVolume: 0,
+  totalOrdersCount: 0,
+  pendingOrdersCount: 0,
+  completedOrdersCount: 0,
+  cancelledOrdersCount: 0,
+  returnedOrdersCount: 0,
+  totalReturnsAmount: 0,
+  averageOrderValue: 0,
+  orderToInvoiceConversionRate: 0,
+  topSellingCategories: [],
+  recentTrend: [],
+};
 
 export default function SalesManagementPage() {
   // --- 1. Layout State ---
@@ -72,9 +80,9 @@ export default function SalesManagementPage() {
   >("all");
 
   // --- 3. Core Domain State ---
-  const [orders, setOrders] = useState<Order[]>(MOCK_INITIAL_ORDERS);
-  const [returns, setReturns] = useState<SalesReturn[]>(MOCK_INITIAL_RETURNS);
-  const [metrics, setMetrics] = useState<SalesMetrics>(MOCK_SALES_METRICS);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [returns, setReturns] = useState<SalesReturn[]>([]);
+  const [metrics, setMetrics] = useState<SalesMetrics>(INITIAL_SALES_METRICS);
 
   // --- 4. Interactive Modals State ---
   const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false);
@@ -338,7 +346,6 @@ export default function SalesManagementPage() {
 
       {/* Main Sidebar Navigation */}
       <Sidebar
-        navGroups={MOCK_NAV_GROUPS}
         isCollapsed={isSidebarCollapsed}
         isOpenMobile={isOpenMobile}
         onCloseMobile={() => setIsOpenMobile(false)}

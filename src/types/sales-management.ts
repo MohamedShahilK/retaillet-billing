@@ -268,6 +268,16 @@ export interface SalesMetrics {
   recentTrend: SalesTrendPoint[];
 }
 
+export interface CatalogProduct {
+  id: string;
+  name: string;
+  sku: string;
+  category: string;
+  unitPrice: number;
+  availableStock: number;
+  taxRate: number;
+}
+
 /**
  * Table filter parameters for Sales & Orders view.
  */

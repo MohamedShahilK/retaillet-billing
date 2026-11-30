@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NavGroup, NavItem } from "@/types/dashboard";
+import { DEFAULT_NAV_GROUPS } from "@/constants/navigation";
 
 /**
  * Maps icon name strings to Lucide React components
@@ -76,7 +77,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
 
 export interface SidebarProps {
   /** Navigation groups array */
-  navGroups: NavGroup[];
+  navGroups?: NavGroup[];
   /** Whether the sidebar is collapsed in desktop view */
   isCollapsed: boolean;
   /** Mobile open state */
@@ -92,7 +93,7 @@ export interface SidebarProps {
  * Features accordion menus, sticky positioning, smooth scroll, and mobile drawer overlay.
  */
 export function Sidebar({
-  navGroups,
+  navGroups = DEFAULT_NAV_GROUPS,
   isCollapsed,
   isOpenMobile,
   onCloseMobile,

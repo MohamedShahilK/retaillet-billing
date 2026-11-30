@@ -56,14 +56,11 @@ import {
   generateInvoiceNumber,
   roundToTwo,
 } from "@/lib/gst";
-import {
-  INITIAL_MOCK_INVOICES,
-  MOCK_BILLING_PRODUCTS,
-  MOCK_CUSTOMERS,
-} from "@/data/mock-invoices";
 import { CustomerSelector } from "./CustomerSelector";
 import { PaymentModal } from "./PaymentModal";
 import { GSTInvoiceViewModal } from "./GSTInvoiceViewModal";
+import { retailletApi, BackendProduct } from "@/lib/api";
+import { TaxRateBracket } from "@/types/product-management";
 import { cn } from "@/lib/utils";
 
 export interface BillingTerminalProps {
@@ -73,9 +70,81 @@ export interface BillingTerminalProps {
 
 export function BillingTerminal({ onInvoiceCreated }: BillingTerminalProps) {
   // --- 1. Master Data State ---
-  const [customers, setCustomers] = useState<CustomerSummary[]>(MOCK_CUSTOMERS);
-  const [products] = useState<BillingProduct[]>(MOCK_BILLING_PRODUCTS);
-  const [invoices, setInvoices] = useState<Invoice[]>(INITIAL_MOCK_INVOICES);
+  const [customers, setCustomers] = useState<CustomerSummary[]>([DEFAULT_WALK_IN_CUSTOMER]);
+  const [products, setProducts] = useState<BillingProduct[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadCatalogAndCustomers() {
+      try {
+        const [prodsRes, custsRes] = await Promise.all([
+          retailletApi.getProducts({ limit: 100 }),
+          retailletApi.getCustomers(),
+        ]);
+
+        if (isMounted) {
+          if (prodsRes.data && prodsRes.data.length > 0) {
+            const mappedProds: BillingProduct[] = prodsRes.data.map((p: BackendProduct) => {
+              const sellingPrice = Number(p.selling_price) || 0;
+              const costPrice = Number(p.cost_price) || 0;
+              const taxRate = (Number(p.tax_rate) || 18) as TaxRateBracket;
+              const currentStock = Number(p.current_stock) || 0;
+              const minStock = Number(p.low_stock_threshold) || 5;
+
+              return {
+                id: p.id,
+                name: p.name,
+                sku: p.sku,
+                barcode: p.barcode || "",
+                hsnCode: "8517",
+                category: p.category?.name || "General",
+                brand: p.brand?.name || "Generic",
+                unit: p.unit?.short_code || "pcs",
+                sellingPrice,
+                costPrice,
+                mrp: sellingPrice,
+                taxRate,
+                stock: currentStock,
+                currentStock,
+                minStock,
+                lowStockThreshold: minStock,
+                isTaxInclusive: false,
+              };
+            });
+            setProducts(mappedProds);
+          }
+
+          if (custsRes.data && custsRes.data.length > 0) {
+            const mappedCusts: CustomerSummary[] = [
+              DEFAULT_WALK_IN_CUSTOMER,
+              ...custsRes.data.map((c) => ({
+                id: c.id,
+                name: c.name,
+                mobile: c.phone || "",
+                email: c.email || "",
+                billingAddress: c.address || "",
+                city: "",
+                state: "Maharashtra",
+                stateCode: "27",
+                pincode: "",
+                creditBalance: Number(c.current_balance) || 0,
+                isWalkIn: false,
+              })),
+            ];
+            setCustomers(mappedCusts);
+          }
+        }
+      } catch {
+        // Safe offline mode
+      }
+    }
+
+    loadCatalogAndCustomers();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // --- 2. Active Billing Register State ---
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerSummary>(
@@ -475,8 +544,15 @@ export function BillingTerminal({ onInvoiceCreated }: BillingTerminalProps) {
 
           {/* Product Cards Grid */}
           <div className="flex-1 overflow-y-auto p-3 sm:p-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
-              {filteredProducts.map((prod) => {
+            {filteredProducts.length === 0 ? (
+              <div className="h-64 flex flex-col items-center justify-center text-center text-slate-400">
+                <Package className="w-10 h-10 text-slate-300 mb-2" />
+                <p className="text-sm font-semibold text-slate-600">No products found</p>
+                <p className="text-xs text-slate-400 mt-0.5">Add products to your catalog to begin selling.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
+                {filteredProducts.map((prod) => {
                 const isOutOfStock = prod.stock <= 0;
                 const isLowStock = prod.stock > 0 && prod.stock <= (prod.lowStockThreshold || 3);
                 const inCart = cartItems.find((i) => i.productId === prod.id);
@@ -554,7 +630,8 @@ export function BillingTerminal({ onInvoiceCreated }: BillingTerminalProps) {
                   </div>
                 );
               })}
-            </div>
+              </div>
+            )}
           </div>
         </div>
 

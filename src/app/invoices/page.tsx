@@ -28,8 +28,6 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { InvoiceListTable } from "@/components/billing/InvoiceListTable";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
-import { MOCK_NAV_GROUPS } from "@/data/mock-dashboard";
-import { INITIAL_MOCK_INVOICES } from "@/data/mock-invoices";
 import { Invoice } from "@/types/billing-management";
 
 export default function InvoicesPage() {
@@ -40,13 +38,12 @@ export default function InvoicesPage() {
   const [isPosOpen, setIsPosOpen] = useState(false);
 
   // Invoices list state
-  const [invoices, setInvoices] = useState<Invoice[]>(INITIAL_MOCK_INVOICES);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-800 antialiased font-sans">
       {/* Navigation Sidebar */}
       <Sidebar
-        navGroups={MOCK_NAV_GROUPS}
         isCollapsed={isSidebarCollapsed}
         isOpenMobile={isOpenMobile}
         onCloseMobile={() => setIsOpenMobile(false)}

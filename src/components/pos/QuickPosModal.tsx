@@ -59,25 +59,11 @@ export interface QuickPosModalProps {
 }
 
 /**
- * Fallback sample catalog for offline resilience
- */
-const SAMPLE_PRODUCTS: PosProduct[] = [
-  { id: "p1", name: "Apple iPhone 15 128GB", sku: "IPH15-128", price: 799, stock: 4, category: "Electronics" },
-  { id: "p2", name: "Samsung 65' 4K OLED TV", sku: "SAM-TV65", price: 1299, stock: 12, category: "Electronics" },
-  { id: "p3", name: "Organic Whole Milk 1 Gal", sku: "MILK-ORG", price: 4.99, stock: 45, category: "Grocery" },
-  { id: "p4", name: "Arabica Roast Coffee Beans", sku: "COF-ARB", price: 14.50, stock: 28, category: "Grocery" },
-  { id: "p5", name: "Logitech MX Master 3S", sku: "LOG-MX3S", price: 99.00, stock: 19, category: "Accessories" },
-];
-
-/**
  * Quick POS Terminal Modal Component
  */
 export function QuickPosModal({ isOpen, onClose, onCheckoutSuccess, onSuccess }: QuickPosModalProps) {
-  const [products, setProducts] = useState<PosProduct[]>(SAMPLE_PRODUCTS);
-  const [cart, setCart] = useState<CartItem[]>([
-    { ...SAMPLE_PRODUCTS[0], quantity: 1 },
-    { ...SAMPLE_PRODUCTS[3], quantity: 2 },
-  ]);
+  const [products, setProducts] = useState<PosProduct[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPaid, setIsPaid] = useState(false);
@@ -107,14 +93,13 @@ export function QuickPosModal({ isOpen, onClose, onCheckoutSuccess, onSuccess }:
             }));
             setProducts(mapped);
           } else {
-            // Keep sample products if catalog is empty or backend is offline
-            setProducts(SAMPLE_PRODUCTS);
+            setProducts([]);
           }
         }
       } catch {
         if (isMounted) {
           setIsLiveConnected(false);
-          setProducts(SAMPLE_PRODUCTS);
+          setProducts([]);
         }
       }
     }
@@ -182,35 +167,29 @@ export function QuickPosModal({ isOpen, onClose, onCheckoutSuccess, onSuccess }:
       }));
 
     try {
-      if (backendItems.length > 0 && isLiveConnected) {
-        const { data, error } = await retailletApi.checkout({
-          items: backendItems,
-          payment_method: paymentMethod,
-          amount_paid: total,
-          notes: `POS Terminal Checkout (${paymentMethod})`,
-        });
-
-        if (error || !data) {
-          throw new Error(error || "Failed to process checkout on backend.");
-        }
-
-        setIssuedInvoiceNumber(data.invoice_number);
-        setIsPaid(true);
-        onCheckoutSuccess?.(data.invoice_number);
-        onSuccess?.();
-      } else {
-        // Fallback local receipt generation
-        const mockInvoice = `INV-${new Date().getFullYear()}${String(
-          new Date().getMonth() + 1
-        ).padStart(2, "0")}${String(new Date().getDate()).padStart(
-          2,
-          "0"
-        )}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-        setIssuedInvoiceNumber(mockInvoice);
-        setIsPaid(true);
-        onCheckoutSuccess?.(mockInvoice);
-        onSuccess?.();
+      if (!isLiveConnected) {
+        throw new Error("FastAPI backend is offline. Live checkout requires an active server connection.");
       }
+
+      if (backendItems.length === 0) {
+        throw new Error("No valid catalog items in cart.");
+      }
+
+      const { data, error } = await retailletApi.checkout({
+        items: backendItems,
+        payment_method: paymentMethod,
+        amount_paid: total,
+        notes: `POS Terminal Checkout (${paymentMethod})`,
+      });
+
+      if (error || !data) {
+        throw new Error(error || "Failed to process checkout on backend.");
+      }
+
+      setIssuedInvoiceNumber(data.invoice_number);
+      setIsPaid(true);
+      onCheckoutSuccess?.(data.invoice_number);
+      onSuccess?.();
 
       // Auto-dismiss after success celebration
       setTimeout(() => {
