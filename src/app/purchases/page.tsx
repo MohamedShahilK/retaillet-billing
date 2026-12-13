@@ -13,12 +13,18 @@ import {
   Receipt,
   CheckCircle2,
   Clock,
+  RotateCcw,
+  X,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
 import { getPurchases, type PurchaseRecord } from "@/lib/services/purchaseService";
+import { createPurchaseReturn, type ReturnItemInput } from "@/lib/services/returnService";
+import { generateReturnBillPdf } from "@/lib/pdf/generateInvoicePdf";
 import { formatCurrency } from "@/lib/utils";
 
 export default function PurchasesPage() {
@@ -31,6 +37,69 @@ export default function PurchasesPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [modeFilter, setModeFilter] = useState<"ALL" | "SINGLE" | "MULTIPLE">("ALL");
+
+  // Supplier Return (Defect / Debit Note) Modal
+  const [returnPurchase, setReturnPurchase] = useState<PurchaseRecord | null>(null);
+  const [returnQtys, setReturnQtys] = useState<Record<string, number>>({});
+  const [returnExplanation, setReturnExplanation] = useState("");
+  const [returning, setReturning] = useState(false);
+  const [returnError, setReturnError] = useState<string | null>(null);
+
+  const handleConfirmSupplierReturn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!returnPurchase) return;
+    setReturnError(null);
+
+    const chosen: ReturnItemInput[] = [];
+    for (const it of returnPurchase.items || []) {
+      const qty = Number(returnQtys[it.productId] || 0);
+      if (qty > 0) {
+        if (qty > it.quantity) {
+          setReturnError(`Return qty for ${it.productName} cannot exceed ${it.quantity}.`);
+          return;
+        }
+        chosen.push({
+          productId: it.productId,
+          productName: it.productName,
+          quantity: qty,
+          unitPrice: it.unitCost,
+          gstRate: it.gstRate,
+        });
+      }
+    }
+
+    if (chosen.length === 0) {
+      setReturnError("Enter a return quantity for at least 1 defective product.");
+      return;
+    }
+    if (!returnExplanation.trim()) {
+      setReturnError("Please enter an explanation for returning to supplier.");
+      return;
+    }
+
+    setReturning(true);
+    try {
+      const created = await createPurchaseReturn({
+        purchaseId: returnPurchase.id,
+        purchaseInvoiceNumber: returnPurchase.invoiceNumber,
+        supplierId: returnPurchase.supplierId,
+        supplierName: returnPurchase.supplierName,
+        items: chosen,
+        explanation: returnExplanation.trim(),
+      });
+      generateReturnBillPdf(created);
+      setReturnPurchase(null);
+      setReturnQtys({});
+      setReturnExplanation("");
+      await loadPurchases();
+    } catch (err: unknown) {
+      setReturnError(
+        err instanceof Error ? err.message : "Failed to create supplier return"
+      );
+    } finally {
+      setReturning(false);
+    }
+  };
 
   const loadPurchases = async () => {
     setLoading(true);
@@ -209,18 +278,19 @@ export default function PurchasesPage() {
                     <th className="py-3 px-4 text-right">GST</th>
                     <th className="py-3 px-4 text-right">Grand Total</th>
                     <th className="py-3 px-4 text-right">Due</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loading ? (
                     <tr>
-                      <td colSpan={9} className="py-10 text-center text-slate-400">
+                      <td colSpan={10} className="py-10 text-center text-slate-400">
                         Loading purchases from Firestore...
                       </td>
                     </tr>
                   ) : filtered.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-12 text-center text-slate-400">
+                      <td colSpan={10} className="py-12 text-center text-slate-400">
                         No purchases found. Click &ldquo;Add Purchase&rdquo; to record stock intake.
                       </td>
                     </tr>
@@ -269,6 +339,21 @@ export default function PurchasesPage() {
                           <td className="py-3 px-4 text-right font-mono font-semibold text-amber-600">
                             {formatCurrency(p.balanceDue, true)}
                           </td>
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReturnPurchase(p);
+                                setReturnQtys({});
+                                setReturnExplanation("");
+                                setReturnError(null);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-semibold"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              <span>Return</span>
+                            </button>
+                          </td>
                         </tr>
                       );
                     })
@@ -285,6 +370,121 @@ export default function PurchasesPage() {
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
       />
+
+      {/* Supplier Defect / Return Debit Note Modal */}
+      {returnPurchase && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+          <form
+            onSubmit={handleConfirmSupplierReturn}
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden"
+          >
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Return to Supplier — {returnPurchase.invoiceNumber}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Supplier: {returnPurchase.supplierName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReturnPurchase(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-4">
+              {returnError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{returnError}</span>
+                </div>
+              )}
+
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
+                    <tr>
+                      <th className="py-2 px-3">Product</th>
+                      <th className="py-2 px-3 text-center">Purchased Qty</th>
+                      <th className="py-2 px-3 text-right">Cost</th>
+                      <th className="py-2 px-3 text-center">Return Qty</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(returnPurchase.items || []).map((it) => (
+                      <tr key={it.productId}>
+                        <td className="py-2 px-3 font-semibold text-slate-800">
+                          {it.productName}
+                        </td>
+                        <td className="py-2 px-3 text-center">{it.quantity}</td>
+                        <td className="py-2 px-3 text-right font-mono">
+                          {formatCurrency(it.unitCost, true)}
+                        </td>
+                        <td className="py-2 px-3 text-center">
+                          <input
+                            type="number"
+                            min="0"
+                            max={it.quantity}
+                            value={returnQtys[it.productId] ?? 0}
+                            onChange={(e) =>
+                              setReturnQtys((prev) => ({
+                                ...prev,
+                                [it.productId]: Math.max(
+                                  0,
+                                  Math.min(it.quantity, Number(e.target.value) || 0)
+                                ),
+                              }))
+                            }
+                            className="w-20 px-2 py-1 text-center bg-slate-50 border border-slate-200 rounded-lg"
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                  Defect / Return Explanation *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={returnExplanation}
+                  onChange={(e) => setReturnExplanation(e.target.value)}
+                  placeholder="Describe the defect, damage, or reason for returning to the supplier..."
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setReturnPurchase(null)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={returning}
+                className="px-5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5"
+              >
+                {returning && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>
+                  {returning ? "Generating..." : "Confirm Return & Download Debit Note PDF"}
+                </span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

@@ -26,6 +26,7 @@ export const DEFAULT_NAV_GROUPS: NavGroup[] = [
       { label: "Billing Terminal", href: "/billing", iconName: "Receipt" },
       { label: "Sales & Orders", href: "/sales", iconName: "ShoppingBag" },
       { label: "Invoices Ledger", href: "/invoices", iconName: "FileText" },
+      { label: "Returns & Notes", href: "/returns", iconName: "ArrowRightLeft" },
     ],
   },
   {

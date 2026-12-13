@@ -787,15 +787,15 @@ export function OrderListTable({
                       {/* Actions */}
                       <td className="py-4 px-4 md:px-6 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
-                          {/* Convert to Invoice (Pending only) */}
+                          {/* Complete Order (Pending only) */}
                           {isPending && (
                             <button
                               onClick={() => onConvertToInvoice(order.id)}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
-                              title="One-Click Convert Order to Invoiced & Fulfilled"
+                              title="Mark Order as Completed"
                             >
                               <FileCheck className="w-3.5 h-3.5" />
-                              <span className="hidden xl:inline">Invoice</span>
+                              <span className="hidden xl:inline">Complete</span>
                             </button>
                           )}
 
