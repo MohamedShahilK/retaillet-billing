@@ -5,14 +5,25 @@ import {
   sendPasswordResetEmail,
   onAuthStateChanged,
   updateProfile,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
   type User,
   type Unsubscribe,
 } from "firebase/auth";
 import { getFirebaseAuth } from "./firebase";
 import { saveUserDoc } from "@/lib/services/userService";
 
-export async function signIn(email: string, password: string) {
+export async function signIn(
+  email: string,
+  password: string,
+  rememberMe = true
+) {
   const auth = getFirebaseAuth();
+  await setPersistence(
+    auth,
+    rememberMe ? browserLocalPersistence : browserSessionPersistence
+  );
   return signInWithEmailAndPassword(auth, email, password);
 }
 

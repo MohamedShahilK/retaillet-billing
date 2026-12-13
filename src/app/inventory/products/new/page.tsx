@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Box,
-  Sparkles,
   Save,
   Upload,
   CheckCircle2,
@@ -19,15 +18,14 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
 import { SelectDropdown } from "@/components/common/SelectDropdown";
+import { CategoryBrandUnitManagerModal } from "@/components/products/CategoryBrandUnitManagerModal";
 import {
   createProduct,
   getCategories,
   getBrands,
-  getUnits,
   getTaxes,
   createCategory,
   createBrand,
-  createUnit,
   type TaxConfigRecord,
 } from "@/lib/services/productService";
 import { TaxRateBracket, ItemStatus, Product } from "@/types/product-management";
@@ -45,42 +43,39 @@ export default function NewProductPage() {
   const [isOpenMobile, setIsOpenMobile] = useState(false);
   const [isPosOpen, setIsPosOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isTaxModalOpen, setIsTaxModalOpen] = useState(false);
 
   const [categories, setCategories] = useState<TaxonomyOption[]>([]);
   const [brands, setBrands] = useState<TaxonomyOption[]>([]);
-  const [units, setUnits] = useState<TaxonomyOption[]>([]);
   const [taxes, setTaxes] = useState<TaxConfigRecord[]>([]);
   const [loadingTaxonomies, setLoadingTaxonomies] = useState(true);
 
   const [name, setName] = useState("");
-  const [sku, setSku] = useState("");
-  const [barcode, setBarcode] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [brandId, setBrandId] = useState("");
-  const [unitId, setUnitId] = useState("");
   const [selectedTaxId, setSelectedTaxId] = useState("");
 
-  React.useEffect(() => {
-    Promise.all([getCategories(), getBrands(), getUnits(), getTaxes()])
-      .then(([cats, brs, uns, txs]) => {
+  const loadTaxonomies = () => {
+    setLoadingTaxonomies(true);
+    Promise.all([getCategories(), getBrands(), getTaxes()])
+      .then(([cats, brs, txs]) => {
         setCategories(cats);
         setBrands(brs);
-        setUnits(uns);
         setTaxes(txs);
-        if (cats[0]) setCategoryId(cats[0].id);
-        if (brs[0]) setBrandId(brs[0].id);
-        if (uns[0]) setUnitId(uns[0].id);
-        if (txs[0]) setSelectedTaxId(txs[0].id);
       })
       .catch(() => {})
       .finally(() => setLoadingTaxonomies(false));
+  };
+
+  React.useEffect(() => {
+    loadTaxonomies();
   }, []);
-  const [purchasePrice, setPurchasePrice] = useState<string>("0");
-  const [sellingPrice, setSellingPrice] = useState<string>("0");
-  const [hsnCode, setHsnCode] = useState("8517");
-  const [currentStock, setCurrentStock] = useState<string>("0");
-  const [minStock, setMinStock] = useState<string>("5");
-  const [status, setStatus] = useState<ItemStatus>("active");
+  const [purchasePrice, setPurchasePrice] = useState<string>("");
+  const [sellingPrice, setSellingPrice] = useState<string>("");
+  const [hsnCode, setHsnCode] = useState("");
+  const [currentStock, setCurrentStock] = useState<string>("");
+  const [minStock, setMinStock] = useState<string>("");
+  const [status, setStatus] = useState<string>("");
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [imageFile, setImageFile] = useState<File | undefined>(undefined);
@@ -94,15 +89,6 @@ export default function NewProductPage() {
   const sellNum = Number(sellingPrice) || 0;
   const marginAmount = sellNum - costNum;
   const marginPct = sellNum > 0 ? ((marginAmount / sellNum) * 100).toFixed(1) : "0.0";
-
-  const generateSku = () => {
-    const prefix = (name.trim().slice(0, 3) || "PRD").toUpperCase().replace(/[^A-Z0-9]/g, "X");
-    setSku(`${prefix}-${Math.floor(1000 + Math.random() * 9000)}`);
-  };
-
-  const generateBarcode = () => {
-    setBarcode(`890${Math.floor(1000000000 + Math.random() * 9000000000)}`);
-  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -125,26 +111,22 @@ export default function NewProductPage() {
     try {
       const cat = categories.find((c) => c.id === categoryId);
       const br = brands.find((b) => b.id === brandId);
-      const un = units.find((u) => u.id === unitId);
-
-      if (!cat || !br || !un) {
-        setError("Please select or add a category, brand, and unit from Firestore.");
-        setSaving(false);
-        return;
-      }
-
       const selectedTax = taxes.find((t) => t.id === selectedTaxId);
 
       const productPayload: Omit<Product, "id"> & Record<string, unknown> = {
         name: name.trim(),
-        sku: sku.trim() || `SKU-${Date.now().toString().slice(-6)}`,
-        barcode: barcode.trim() || `890${Math.floor(1000000000 + Math.random() * 9000000000)}`,
-        category: { id: cat.id, name: cat.name, code: cat.name.slice(0, 3).toUpperCase(), isActive: true },
-        brand: { id: br.id, name: br.name, code: br.name.slice(0, 3).toUpperCase(), isActive: true },
+        sku: "",
+        barcode: "",
+        category: cat
+          ? { id: cat.id, name: cat.name, code: cat.name.slice(0, 3).toUpperCase(), isActive: true }
+          : { id: "", name: "", code: "", isActive: true },
+        brand: br
+          ? { id: br.id, name: br.name, code: br.name.slice(0, 3).toUpperCase(), isActive: true }
+          : { id: "", name: "", code: "", isActive: true },
         unit: {
-          id: un.id,
-          name: un.name,
-          shortCode: un.shortCode || un.name.slice(0, 3).toLowerCase(),
+          id: "qty",
+          name: "Quantity",
+          shortCode: "qty",
           allowDecimals: false,
           isActive: true,
         },
@@ -159,9 +141,9 @@ export default function NewProductPage() {
         hsnCode: hsnCode.trim() || "8517",
         currentStock: Number(currentStock) || 0,
         stockQuantity: Number(currentStock) || 0,
-        minStock: Number(minStock) || 5,
-        minStockLevel: Number(minStock) || 5,
-        status,
+        minStock: Number(minStock) || 0,
+        minStockLevel: Number(minStock) || 0,
+        status: (status || "active") as ItemStatus,
         description: description.trim(),
         imageUrl: imageUrl.trim() || undefined,
         createdAt: new Date().toISOString(),
@@ -255,53 +237,6 @@ export default function NewProductPage() {
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                      SKU Code
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={sku}
-                        onChange={(e) => setSku(e.target.value)}
-                        placeholder="PRD-1001"
-                        className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                      />
-                      <button
-                        type="button"
-                        onClick={generateSku}
-                        className="px-3 py-2 text-xs font-semibold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded-xl flex items-center gap-1"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        Auto
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                      Barcode (EAN/UPC)
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={barcode}
-                        onChange={(e) => setBarcode(e.target.value)}
-                        placeholder="8901234567890"
-                        className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                      />
-                      <button
-                        type="button"
-                        onClick={generateBarcode}
-                        className="px-3 py-2 text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl"
-                      >
-                        Gen
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid sm:grid-cols-3 gap-4">
-                  <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-xs font-semibold text-slate-600">
                         Category
@@ -366,40 +301,6 @@ export default function NewProductPage() {
                       }))}
                     />
                   </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-xs font-semibold text-slate-600">
-                        Unit
-                      </label>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const n = window.prompt("New unit name (e.g. Piece):");
-                          if (!n?.trim()) return;
-                          const code = window.prompt("Short code (e.g. pcs):") || n.trim().slice(0, 3).toLowerCase();
-                          const id = await createUnit(n.trim(), code.trim());
-                          const updated = await getUnits();
-                          setUnits(updated);
-                          setUnitId(id);
-                        }}
-                        className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700"
-                      >
-                        + Add
-                      </button>
-                    </div>
-                    <SelectDropdown
-                      value={unitId}
-                      onChange={setUnitId}
-                      disabled={loadingTaxonomies}
-                      placeholder="Select unit..."
-                      clearLabel="Clear unit"
-                      options={units.map((u) => ({
-                        value: u.id,
-                        label: u.shortCode ? `${u.name} (${u.shortCode})` : u.name,
-                      }))}
-                    />
-                  </div>
                 </div>
 
                 <div>
@@ -445,15 +346,15 @@ export default function NewProductPage() {
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                      Selling Price (₹) *
+                      Selling Price (₹)
                     </label>
                     <input
                       type="number"
                       min="0"
                       step="0.01"
-                      required
                       value={sellingPrice}
                       onChange={(e) => setSellingPrice(e.target.value)}
+                      placeholder="0.00"
                       className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm"
                     />
                   </div>
@@ -465,12 +366,13 @@ export default function NewProductPage() {
                       <label className="block text-xs font-semibold text-slate-600">
                         Tax Rate
                       </label>
-                      <Link
-                        href="/inventory/taxonomies"
+                      <button
+                        type="button"
+                        onClick={() => setIsTaxModalOpen(true)}
                         className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700"
                       >
-                        Manage Taxes
-                      </Link>
+                        + Add / Edit Tax
+                      </button>
                     </div>
                     <SelectDropdown
                       value={selectedTaxId}
@@ -520,14 +422,15 @@ export default function NewProductPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                    Opening Stock
+                    Quantity
                   </label>
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="numeric"
                     value={currentStock}
-                    onChange={(e) => setCurrentStock(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm"
+                    onChange={(e) => setCurrentStock(e.target.value.replace(/[^0-9.]/g, ""))}
+                    placeholder="Enter quantity"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                   />
                 </div>
 
@@ -550,9 +453,9 @@ export default function NewProductPage() {
                   </label>
                   <SelectDropdown
                     value={status}
-                    onChange={(val) => setStatus((val || "active") as ItemStatus)}
+                    onChange={(val) => setStatus(val)}
                     placeholder="Select status..."
-                    clearLabel="Reset to Active"
+                    clearLabel="Clear status"
                     options={[
                       { value: "active", label: "Active", hint: "Visible in POS and catalog" },
                       { value: "inactive", label: "Inactive", hint: "Hidden from POS checkout" },
@@ -615,6 +518,30 @@ export default function NewProductPage() {
       <CommandPaletteModal
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
+      />
+      <CategoryBrandUnitManagerModal
+        isOpen={isTaxModalOpen}
+        onClose={() => {
+          setIsTaxModalOpen(false);
+          loadTaxonomies();
+        }}
+        categories={categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          code: c.name.slice(0, 3).toUpperCase(),
+          isActive: true,
+        }))}
+        brands={brands.map((b) => ({
+          id: b.id,
+          name: b.name,
+          code: b.name.slice(0, 3).toUpperCase(),
+          isActive: true,
+        }))}
+        units={[]}
+        onUpdateCategories={() => {}}
+        onUpdateBrands={() => {}}
+        onUpdateUnits={() => {}}
+        defaultTab="taxes"
       />
     </div>
   );

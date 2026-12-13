@@ -15,7 +15,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   isConfigured: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
   signup: (email: string, password: string, displayName?: string) => Promise<void>;
   logout: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
@@ -46,8 +46,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => unsubscribe();
   }, [configured]);
 
-  const login = async (email: string, password: string) => {
-    await signIn(email, password);
+  const login = async (email: string, password: string, rememberMe = true) => {
+    await signIn(email, password, rememberMe);
   };
 
   const signup = async (email: string, password: string, displayName?: string) => {

@@ -41,6 +41,7 @@ export default function LoginPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -125,7 +126,7 @@ export default function LoginPage() {
         await signup(email, password, fullName);
         router.push("/");
       } else {
-        await login(email, password);
+        await login(email, password, rememberMe);
         router.push("/");
       }
     } catch (err: unknown) {
@@ -348,6 +349,18 @@ export default function LoginPage() {
                     )}
                   </button>
                 </div>
+
+                {mode === "login" && (
+                  <label className="mt-2.5 flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span>Remember me on this device</span>
+                  </label>
+                )}
               </div>
             )}
 
