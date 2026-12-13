@@ -19,7 +19,15 @@ import {
   type Transaction,
   type WriteBatch,
 } from "firebase/firestore";
-import { getFirebaseDb } from "./firebase";
+import { getFirebaseAuth, getFirebaseDb } from "./firebase";
+
+export function getCurrentUserId(): string | null {
+  try {
+    return getFirebaseAuth().currentUser?.uid ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export const COLLECTIONS = {
   USERS: "users",
@@ -69,8 +77,11 @@ export async function createDocument<T extends DocumentData>(
   collectionName: string,
   data: T
 ): Promise<string> {
+  const uid = getCurrentUserId();
   const ref = await addDoc(getCollectionRef(collectionName), {
     ...data,
+    createdBy: uid,
+    updatedBy: uid,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -83,10 +94,12 @@ export async function setDocument<T extends DocumentData>(
   data: T,
   merge = true
 ): Promise<void> {
+  const uid = getCurrentUserId();
   await setDoc(
     getDocRef(collectionName, id),
     {
       ...data,
+      updatedBy: uid,
       updatedAt: serverTimestamp(),
     },
     { merge }
@@ -98,8 +111,10 @@ export async function updateDocument<T extends DocumentData>(
   id: string,
   data: Partial<T>
 ): Promise<void> {
+  const uid = getCurrentUserId();
   await updateDoc(getDocRef(collectionName, id), {
     ...data,
+    updatedBy: uid,
     updatedAt: serverTimestamp(),
   });
 }

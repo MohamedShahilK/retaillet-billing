@@ -51,6 +51,10 @@ import { CategoryBrandUnitManagerModal } from "@/components/products/CategoryBra
 import { ServerOfflineView } from "@/components/common/ServerOfflineView";
 import { retailletApi, BackendProduct } from "@/lib/api";
 import {
+  createProduct as createFirestoreProduct,
+  updateProduct as updateFirestoreProduct,
+} from "@/lib/services/productService";
+import {
   Product,
   ProductCategory,
   ProductBrand,
@@ -150,21 +154,27 @@ export default function ProductsManagementPage() {
               isActive: true,
             };
 
+          const raw = bp as unknown as Record<string, unknown>;
           return {
             id: bp.id,
             name: bp.name,
             brand,
             category,
             sku: bp.sku,
-            barcode: bp.barcode || `890${Math.floor(1000000000 + Math.random() * 9000000000)}`,
+            barcode: bp.barcode || String(raw.barcode || `890${Math.floor(1000000000 + Math.random() * 9000000000)}`),
             unit,
-            purchasePrice: Number(bp.cost_price) || 0,
-            sellingPrice: Number(bp.selling_price) || 0,
-            taxRate: (Number(bp.tax_rate) || 18) as TaxRateBracket,
-            hsnCode: "8517",
-            minStock: Number(bp.low_stock_threshold) || 5,
-            currentStock: Number(bp.current_stock) || 0,
-            status: bp.is_active ? "active" : "inactive",
+            purchasePrice: Number(raw.purchasePrice ?? raw.costPrice ?? bp.cost_price) || 0,
+            sellingPrice: Number(raw.sellingPrice ?? bp.selling_price) || 0,
+            taxRate: (Number(raw.taxRate ?? bp.tax_rate) || 18) as TaxRateBracket,
+            hsnCode: String(raw.hsnCode || "8517"),
+            minStock: Number(raw.minStock ?? raw.minStockLevel ?? bp.low_stock_threshold) || 5,
+            currentStock: Number(raw.currentStock ?? raw.stockQuantity ?? bp.current_stock) || 0,
+            imageUrl: raw.imageUrl ? String(raw.imageUrl) : undefined,
+            status: (raw.status === "active" || raw.status === "inactive" || raw.status === "archived"
+              ? raw.status
+              : bp.is_active !== false
+              ? "active"
+              : "inactive") as Product["status"],
             description: bp.description,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
@@ -297,7 +307,7 @@ export default function ProductsManagementPage() {
   };
 
   // Commit Save (Create or Update)
-  const handleSubmitProductForm = (formData: ProductFormData) => {
+  const handleSubmitProductForm = async (formData: ProductFormData) => {
     const selectedCategory =
       categories.find((c) => c.id === formData.categoryId) || categories[0];
     const selectedBrand =
@@ -305,62 +315,57 @@ export default function ProductsManagementPage() {
     const selectedUnit =
       units.find((u) => u.id === formData.unitId) || units[0];
 
-    if (formData.id) {
-      // Update
-      setProducts((prev) =>
-        prev.map((p) => {
-          if (p.id === formData.id) {
-            return {
-              ...p,
-              name: formData.name,
-              brand: selectedBrand,
-              category: selectedCategory,
-              sku: formData.sku,
-              barcode: formData.barcode,
-              unit: selectedUnit,
-              purchasePrice: Number(formData.purchasePrice),
-              sellingPrice: Number(formData.sellingPrice),
-              taxRate: formData.taxRate,
-              hsnCode: formData.hsnCode,
-              minStock: Number(formData.minStock),
-              currentStock: Number(formData.currentStock),
-              imageUrl: formData.imageUrl,
-              status: formData.status,
-              description: formData.description,
-              updatedAt: new Date().toISOString(),
-            };
-          }
-          return p;
-        })
-      );
-      showToast(`Updated product "${formData.name}"`);
-    } else {
-      // Create New
-      const newProduct: Product = {
-        id: `prod-${Date.now()}`,
-        name: formData.name,
-        brand: selectedBrand,
-        category: selectedCategory,
-        sku: formData.sku,
-        barcode: formData.barcode,
-        unit: selectedUnit,
-        purchasePrice: Number(formData.purchasePrice),
-        sellingPrice: Number(formData.sellingPrice),
-        taxRate: formData.taxRate,
-        hsnCode: formData.hsnCode,
-        minStock: Number(formData.minStock),
-        currentStock: Number(formData.currentStock),
-        imageUrl: formData.imageUrl,
-        status: formData.status,
-        description: formData.description,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      setProducts((prev) => [newProduct, ...prev]);
-      showToast(`Added new product "${newProduct.name}" to catalog`);
-    }
+    const payload: Omit<Product, "id"> & Record<string, unknown> = {
+      name: formData.name,
+      brand: selectedBrand,
+      category: selectedCategory,
+      sku: formData.sku,
+      barcode: formData.barcode,
+      unit: selectedUnit,
+      purchasePrice: Number(formData.purchasePrice),
+      sellingPrice: Number(formData.sellingPrice),
+      costPrice: Number(formData.purchasePrice),
+      taxRate: formData.taxRate,
+      hsnCode: formData.hsnCode,
+      minStock: Number(formData.minStock),
+      minStockLevel: Number(formData.minStock),
+      currentStock: Number(formData.currentStock),
+      stockQuantity: Number(formData.currentStock),
+      imageUrl: formData.imageUrl,
+      status: formData.status,
+      description: formData.description,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
 
-    setIsFormModalOpen(false);
+    try {
+      if (formData.id) {
+        await updateFirestoreProduct(formData.id, payload);
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.id === formData.id
+              ? { ...p, ...payload, updatedAt: new Date().toISOString() }
+              : p
+          )
+        );
+        showToast(`Updated product "${formData.name}" in Firestore`);
+      } else {
+        const newId = await createFirestoreProduct(payload);
+        const newProduct: Product = {
+          id: newId,
+          ...payload,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        setProducts((prev) => [newProduct, ...prev]);
+        showToast(`Saved "${newProduct.name}" to products collection`);
+      }
+      setIsFormModalOpen(false);
+    } catch (err: unknown) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to save product"
+      );
+    }
   };
 
   // Quick Stock Adjustment
@@ -592,13 +597,13 @@ export default function ProductsManagementPage() {
               </button>
 
               {/* Primary + Add Product CTA */}
-              <button
-                onClick={handleAddNewProduct}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-xl shadow-xs hover:shadow-sm transition-all cursor-pointer"
+              <Link
+                href="/inventory/products/new"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs hover:shadow-sm transition-all"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Product</span>
-              </button>
+              </Link>
             </div>
           </div>
 

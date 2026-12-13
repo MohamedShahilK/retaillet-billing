@@ -1,6 +1,7 @@
 import {
   COLLECTIONS,
   executeTransaction,
+  getCurrentUserId,
   getDocRef,
   orderBy,
   queryDocuments,
@@ -79,8 +80,10 @@ export async function adjustProductStock(params: {
       );
     }
 
+    const uid = getCurrentUserId();
     tx.update(productRef, {
       stockQuantity: newStock,
+      updatedBy: uid,
       updatedAt: serverTimestamp(),
     });
 
@@ -95,6 +98,8 @@ export async function adjustProductStock(params: {
       referenceId: params.referenceId || null,
       referenceType: params.referenceType || "MANUAL",
       reason: params.reason || "",
+      createdBy: uid,
+      updatedBy: uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });

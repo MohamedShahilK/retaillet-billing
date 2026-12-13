@@ -113,6 +113,22 @@ export async function createBrand(name: string): Promise<string> {
   return createDocument(COLLECTIONS.BRANDS, { name });
 }
 
+export async function getUnits(): Promise<
+  Array<{ id: string; name: string; shortCode?: string; allowDecimals?: boolean }>
+> {
+  return queryDocuments<{ name: string; shortCode?: string; allowDecimals?: boolean }>(
+    "units",
+    orderBy("name", "asc")
+  );
+}
+
+export async function createUnit(
+  name: string,
+  shortCode: string
+): Promise<string> {
+  return createDocument("units", { name, shortCode, allowDecimals: false });
+}
+
 export async function getProductByBarcode(barcode: string): Promise<Product | null> {
   const matches = await queryDocuments<Product>(
     COLLECTIONS.PRODUCTS,

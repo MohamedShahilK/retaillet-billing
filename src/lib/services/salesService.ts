@@ -1,6 +1,7 @@
 import {
   COLLECTIONS,
   executeTransaction,
+  getCurrentUserId,
   getDocRef,
   getDocument,
   orderBy,
@@ -205,7 +206,8 @@ export async function createSale(input: CreateSaleInput): Promise<SaleRecord> {
 
     const balanceDue = Math.max(0, totals.grandTotal - input.amountPaid);
 
-    const saleDoc: Omit<SaleRecord, "id"> = {
+    const uid = getCurrentUserId();
+    const saleDoc: Omit<SaleRecord, "id"> & { createdBy: string | null; updatedBy: string | null } = {
       invoiceNumber,
       customerId: input.customerId || null,
       customerName: input.customerName || "Walk-in Customer",
@@ -218,6 +220,8 @@ export async function createSale(input: CreateSaleInput): Promise<SaleRecord> {
       status: "COMPLETED",
       notes: input.notes || "",
       orderId: input.orderId || null,
+      createdBy: uid,
+      updatedBy: uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };

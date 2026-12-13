@@ -1,6 +1,7 @@
 import {
   COLLECTIONS,
   executeTransaction,
+  getCurrentUserId,
   getDocRef,
   orderBy,
   queryDocuments,
@@ -107,6 +108,7 @@ export async function createPurchase(input: {
       }
     }
 
+    const uid = getCurrentUserId();
     tx.set(purchaseRef, {
       supplierId: input.supplierId,
       supplierName: input.supplierName,
@@ -118,6 +120,8 @@ export async function createPurchase(input: {
       amountPaid: input.amountPaid,
       balanceDue,
       status: "COMPLETED",
+      createdBy: uid,
+      updatedBy: uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
