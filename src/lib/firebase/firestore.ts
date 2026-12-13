@@ -100,6 +100,16 @@ export async function queryDocuments<T = DocumentData>(
   return snap.docs.map((d) => ({ id: d.id, ...(d.data() as T) }));
 }
 
+function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) {
+      clean[k] = v;
+    }
+  }
+  return clean;
+}
+
 export async function createDocument<T extends DocumentData>(
   collectionName: string,
   data: T
@@ -107,7 +117,7 @@ export async function createDocument<T extends DocumentData>(
   return trackMutation(async () => {
     const uid = getCurrentUserId();
     const ref = await addDoc(getCollectionRef(collectionName), {
-      ...data,
+      ...stripUndefined(data),
       createdBy: uid,
       updatedBy: uid,
       createdAt: serverTimestamp(),
@@ -128,7 +138,7 @@ export async function setDocument<T extends DocumentData>(
     await setDoc(
       getDocRef(collectionName, id),
       {
-        ...data,
+        ...stripUndefined(data),
         updatedBy: uid,
         updatedAt: serverTimestamp(),
       },
@@ -145,7 +155,7 @@ export async function updateDocument<T extends DocumentData>(
   return trackMutation(async () => {
     const uid = getCurrentUserId();
     await updateDoc(getDocRef(collectionName, id), {
-      ...data,
+      ...stripUndefined(data as Record<string, unknown>),
       updatedBy: uid,
       updatedAt: serverTimestamp(),
     });

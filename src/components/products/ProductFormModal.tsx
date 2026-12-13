@@ -30,6 +30,7 @@ import {
   Layers,
   Scale,
   Award,
+  Upload,
 } from "lucide-react";
 import {
   Product,
@@ -113,6 +114,8 @@ export function ProductFormModal({
   const [currentStock, setCurrentStock] = useState<number | string>(10);
   const [minStock, setMinStock] = useState<number | string>(5);
   const [imageUrl, setImageUrl] = useState("");
+  const [imageFile, setImageFile] = useState<File | undefined>(undefined);
+  const [imagePreview, setImagePreview] = useState("");
   const [status, setStatus] = useState<ItemStatus>("active");
   const [description, setDescription] = useState("");
 
@@ -136,6 +139,8 @@ export function ProductFormModal({
       setCurrentStock(productToEdit.currentStock);
       setMinStock(productToEdit.minStock);
       setImageUrl(productToEdit.imageUrl || "");
+      setImageFile(undefined);
+      setImagePreview("");
       setStatus(productToEdit.status);
       setDescription(productToEdit.description || "");
     } else {
@@ -153,6 +158,8 @@ export function ProductFormModal({
       setCurrentStock(10);
       setMinStock(5);
       setImageUrl("");
+      setImageFile(undefined);
+      setImagePreview("");
       setStatus("active");
       setDescription("");
     }
@@ -261,6 +268,7 @@ export function ProductFormModal({
       minStock: Number(minStock) || 0,
       currentStock: Number(currentStock) || 0,
       imageUrl: imageUrl.trim() || undefined,
+      imageFile,
       status,
       description: description.trim() || undefined,
     });
@@ -836,9 +844,9 @@ export function ProductFormModal({
                   <div className="flex gap-3 items-start">
                     {/* Thumbnail Preview Box */}
                     <div className="w-16 h-16 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
-                      {imageUrl ? (
+                      {imagePreview || imageUrl ? (
                         <img
-                          src={imageUrl}
+                          src={imagePreview || imageUrl}
                           alt="Product preview"
                           className="w-full h-full object-cover"
                           onError={(e) => {
@@ -851,12 +859,28 @@ export function ProductFormModal({
                     </div>
 
                     <div className="flex-1 space-y-2">
+                      <label className="flex items-center justify-center gap-2 w-full py-2 px-3 border border-dashed border-indigo-300 bg-indigo-50/40 rounded-xl text-xs font-semibold text-indigo-700 hover:bg-indigo-50 cursor-pointer">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{imageFile ? imageFile.name : "Upload Image (Vercel Blob)"}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            setImageFile(f);
+                            setImagePreview(URL.createObjectURL(f));
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+
                       <input
                         type="url"
-                        placeholder="https://images.unsplash.com/photo-..."
+                        placeholder="Or paste image URL..."
                         value={imageUrl}
                         onChange={(e) => setImageUrl(e.target.value)}
-                        className="w-full px-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 text-slate-800"
+                        className="w-full px-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-800"
                       />
 
                       {/* Quick Presets */}

@@ -11,6 +11,7 @@
   "dependencies": {
     "@firebase/firestore": "^4.21.0",
     "@tailwindcss/postcss": "^4.0.0",
+    "@vercel/blob": "^2.9.0",
     "clsx": "^2.1.1",
     "firebase": "^13.5.0",
     "lucide-react": "^1.73.0",

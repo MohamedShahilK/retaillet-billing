@@ -1,32 +1,24 @@
-import {
-  ref,
-  uploadBytes,
-  getDownloadURL,
-  deleteObject,
-} from "firebase/storage";
-import { getFirebaseStorage } from "./firebase";
-
-export async function uploadFile(
-  path: string,
-  file: Blob | Uint8Array | ArrayBuffer
-): Promise<string> {
-  const storage = getFirebaseStorage();
-  const storageRef = ref(storage, path);
-  const snapshot = await uploadBytes(storageRef, file);
-  return getDownloadURL(snapshot.ref);
-}
-
+/**
+ * Image Upload Helper using Vercel Blob (/api/upload)
+ * Returns the public Blob URL so it can be stored directly in Firestore documents.
+ */
 export async function uploadProductImage(
   productId: string,
   file: File
 ): Promise<string> {
-  const ext = file.name.split(".").pop() || "jpg";
-  const path = `products/${productId}/${Date.now()}.${ext}`;
-  return uploadFile(path, file);
-}
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("folder", `products/${productId}`);
 
-export async function deleteFileByPath(path: string): Promise<void> {
-  const storage = getFirebaseStorage();
-  const storageRef = ref(storage, path);
-  await deleteObject(storageRef);
+  const res = await fetch("/api/upload", {
+    method: "POST",
+    body: formData,
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || "Image upload failed");
+  }
+
+  return data.url as string;
 }

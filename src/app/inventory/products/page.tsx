@@ -340,25 +340,13 @@ export default function ProductsManagementPage() {
 
     try {
       if (formData.id) {
-        await updateFirestoreProduct(formData.id, payload);
-        setProducts((prev) =>
-          prev.map((p) =>
-            p.id === formData.id
-              ? { ...p, ...payload, updatedAt: new Date().toISOString() }
-              : p
-          )
-        );
+        await updateFirestoreProduct(formData.id, payload, formData.imageFile);
+        await loadBackendProducts();
         showToast(`Updated product "${formData.name}" in Firestore`);
       } else {
-        const newId = await createFirestoreProduct(payload);
-        const newProduct: Product = {
-          id: newId,
-          ...payload,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-        setProducts((prev) => [newProduct, ...prev]);
-        showToast(`Saved "${newProduct.name}" to products collection`);
+        const newId = await createFirestoreProduct(payload, formData.imageFile);
+        await loadBackendProducts();
+        showToast(`Saved "${formData.name}" (${newId}) to products collection`);
       }
       setIsFormModalOpen(false);
     } catch (err: unknown) {

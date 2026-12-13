@@ -157,6 +157,7 @@ export interface ProductFormData {
   minStock: number | string;
   currentStock: number | string;
   imageUrl?: string;
+  imageFile?: File;
   status: ItemStatus;
   description?: string;
 }
