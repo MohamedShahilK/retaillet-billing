@@ -40,11 +40,21 @@ export async function getStockMovements(
   productId?: string
 ): Promise<StockMovementRecord[]> {
   if (productId) {
-    return queryDocuments<StockMovementRecord>(
+    const rows = await queryDocuments<StockMovementRecord>(
       COLLECTIONS.STOCK_MOVEMENTS,
-      where("productId", "==", productId),
-      orderBy("createdAt", "desc")
+      where("productId", "==", productId)
     );
+    return rows.sort((a, b) => {
+      const ta =
+        a.createdAt && typeof (a.createdAt as { toMillis?: () => number }).toMillis === "function"
+          ? (a.createdAt as { toMillis: () => number }).toMillis()
+          : 0;
+      const tb =
+        b.createdAt && typeof (b.createdAt as { toMillis?: () => number }).toMillis === "function"
+          ? (b.createdAt as { toMillis: () => number }).toMillis()
+          : 0;
+      return tb - ta;
+    });
   }
   return queryDocuments<StockMovementRecord>(
     COLLECTIONS.STOCK_MOVEMENTS,

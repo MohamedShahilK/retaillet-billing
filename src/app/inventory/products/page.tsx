@@ -38,6 +38,7 @@ import {
   Boxes,
   SlidersHorizontal,
   FileSpreadsheet,
+  X,
 } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -56,6 +57,10 @@ import {
   updateProduct as updateFirestoreProduct,
   deleteProduct as deleteFirestoreProduct,
 } from "@/lib/services/productService";
+import {
+  getStockMovements,
+  type StockMovementRecord,
+} from "@/lib/services/inventoryService";
 import {
   Product,
   ProductCategory,
@@ -117,6 +122,22 @@ export default function ProductsManagementPage() {
   const [taxonomyModalTab, setTaxonomyModalTab] = useState<"categories" | "brands" | "units">("categories");
 
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
+  const [historyProduct, setHistoryProduct] = useState<Product | null>(null);
+  const [historyRows, setHistoryRows] = useState<StockMovementRecord[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+
+  const handleOpenHistory = async (product: Product) => {
+    setHistoryProduct(product);
+    setLoadingHistory(true);
+    try {
+      const rows = await getStockMovements(product.id);
+      setHistoryRows(rows);
+    } catch {
+      setHistoryRows([]);
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
 
   // Helper Toast Notification
   const showToast = useCallback((msg: string) => {
@@ -763,6 +784,7 @@ export default function ProductsManagementPage() {
             }
             onEdit={handleEditProduct}
             onAdjustStock={handleOpenStockModal}
+            onViewHistory={handleOpenHistory}
             onViewBarcode={handleOpenBarcodeModal}
             onDelete={handleDeleteProduct}
             onToggleStatus={handleToggleStatus}
@@ -863,6 +885,70 @@ export default function ProductsManagementPage() {
         onClose={() => setIsCommandPaletteOpen(false)}
         onOpenPos={() => setIsPosOpen(true)}
       />
+      {/* 11. Product Stock History Drawer */}
+      {historyProduct && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-lg h-full shadow-2xl border-l border-slate-200 flex flex-col">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {historyProduct.name} — Stock History
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Current Quantity: {historyProduct.currentStock}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryProduct(null)}
+                className="p-2 text-slate-400 hover:text-slate-700 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-6 space-y-3">
+              {loadingHistory ? (
+                <p className="text-xs text-slate-400">Loading movement history...</p>
+              ) : historyRows.length === 0 ? (
+                <p className="text-xs text-slate-400">No stock movements recorded yet.</p>
+              ) : (
+                historyRows.map((row, i) => {
+                  const isIn = row.quantityDelta >= 0;
+                  const dt =
+                    row.createdAt &&
+                    typeof (row.createdAt as { toDate?: () => Date }).toDate === "function"
+                      ? (row.createdAt as { toDate: () => Date }).toDate().toLocaleString()
+                      : "";
+                  return (
+                    <div
+                      key={row.id || i}
+                      className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-800">
+                          {row.type} {row.reason ? `• ${row.reason}` : ""}
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {row.previousStock} → {row.newStock} {dt ? `• ${dt}` : ""}
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-full font-bold shrink-0 ${
+                          isIn
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-rose-100 text-rose-700"
+                        }`}
+                      >
+                        {isIn ? `+${row.quantityDelta}` : row.quantityDelta}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

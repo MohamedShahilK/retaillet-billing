@@ -55,6 +55,8 @@ export interface ProductTableProps {
   onEdit: (product: Product) => void;
   /** Callback to open stock adjustment modal */
   onAdjustStock: (product: Product) => void;
+  /** Callback to view product stock movement history */
+  onViewHistory?: (product: Product) => void;
   /** Callback to view/print barcode label (deprecated) */
   onViewBarcode?: (product: Product) => void;
   /** Callback to delete product */
@@ -77,6 +79,7 @@ export function ProductTable({
   onSortChange,
   onEdit,
   onAdjustStock,
+  onViewHistory,
   onViewBarcode,
   onDelete,
   onToggleStatus,
@@ -496,6 +499,20 @@ export function ProductTable({
                               <Sliders className="w-3.5 h-3.5 text-slate-400" />
                               <span>Adjust Stock</span>
                             </button>
+
+                            {onViewHistory && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  onViewHistory(product);
+                                }}
+                                className="w-full flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5 text-indigo-500" />
+                                <span>Stock History</span>
+                              </button>
+                            )}
 
                             <div className="my-1 border-t border-slate-100" />
 

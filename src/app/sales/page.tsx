@@ -238,67 +238,22 @@ export default function SalesManagementPage() {
    * One-Click Convert Order to Invoice
    * Transitions pending order directly into completed invoice without re-typing.
    */
-  const handleConvertToInvoice = useCallback((orderId: string) => {
-    const randomInvSuffix = Math.floor(1000 + Math.random() * 9000);
-    const invoiceNumber = `INV-2026-${randomInvSuffix}`;
-    const nowIso = new Date().toISOString();
-
-    setOrders((prev) =>
-      prev.map((order) => {
-        if (order.id !== orderId) return order;
-
-        // Mark all tracking steps as complete
-        const updatedSteps = order.trackingSteps.map((step) => ({
-          ...step,
-          completed: true,
-          current: false,
-          timestamp: step.timestamp || "Completed",
-        }));
-
-        // Add delivered note
-        if (updatedSteps.length > 0) {
-          updatedSteps[updatedSteps.length - 1].note = `Converted to official Invoice ${invoiceNumber}`;
-        }
-
-        return {
-          ...order,
-          status: "completed",
-          invoiceNumber,
-          invoiceConvertedAt: nowIso,
-          balanceDue: 0,
-          depositAmount: order.totalAmount,
-          paymentStatus: "paid",
-          trackingSteps: updatedSteps,
-          updatedAt: nowIso,
-        };
-      })
-    );
-
-    // Update inspected order in drawer if open
-    setSelectedOrderForDrawer((prev) => {
-      if (prev && prev.id === orderId) {
-        return {
-          ...prev,
-          status: "completed",
-          invoiceNumber,
-          invoiceConvertedAt: nowIso,
-          balanceDue: 0,
-          depositAmount: prev.totalAmount,
-          paymentStatus: "paid",
-        };
-      }
-      return prev;
-    });
-
-    // Update Metrics
-    setMetrics((prev) => ({
-      ...prev,
-      pendingOrdersCount: Math.max(0, prev.pendingOrdersCount - 1),
-      completedOrdersCount: prev.completedOrdersCount + 1,
-    }));
-
-    showToast(`Order converted to official tax invoice #${invoiceNumber}`);
-  }, []);
+  const handleConvertToInvoice = useCallback(async (orderId: string) => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) return;
+    try {
+      const sale = await convertOrderToSale({
+        orderId,
+        paymentMethod: "CASH",
+        amountPaid: target.totalAmount,
+      });
+      await loadOrders();
+      setSelectedOrderForDrawer(null);
+      showToast(`Order converted to official tax invoice #${sale.invoiceNumber}`);
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Failed to convert order");
+    }
+  }, [orders, loadOrders]);
 
   /**
    * Advance Fulfillment Tracking Stepper
@@ -369,56 +324,19 @@ export default function SalesManagementPage() {
    * Order Cancellation with Automated Stock Reversal
    */
   const handleConfirmCancel = useCallback(
-    (orderId: string, reason: string, refundDeposit: boolean) => {
-      const nowIso = new Date().toISOString();
-
-      setOrders((prev) =>
-        prev.map((order) => {
-          if (order.id !== orderId) return order;
-
-          // Reverses reserved stock back into available inventory ledger
-          const itemsWithReversedStock = order.items.map((i) => ({
-            ...i,
-            reservedStock: 0,
-            stockStatus: "restocked" as const,
-          }));
-
-          return {
-            ...order,
-            status: "cancelled",
-            cancellationReason: reason,
-            cancelledAt: nowIso,
-            stockReversed: true, // Automated inventory reversal verified
-            items: itemsWithReversedStock,
-            balanceDue: 0,
-            paymentStatus: refundDeposit ? "refunded" : order.paymentStatus,
-            updatedAt: nowIso,
-          };
-        })
-      );
-
-      setSelectedOrderForDrawer((prev) => {
-        if (prev && prev.id === orderId) {
-          return {
-            ...prev,
-            status: "cancelled",
-            cancellationReason: reason,
-            cancelledAt: nowIso,
-            stockReversed: true,
-          };
-        }
-        return prev;
-      });
-
-      setMetrics((prev) => ({
-        ...prev,
-        pendingOrdersCount: Math.max(0, prev.pendingOrdersCount - 1),
-        cancelledOrdersCount: prev.cancelledOrdersCount + 1,
-      }));
-
-      showToast(`Order cancelled. Reserved inventory was automatically returned to active ledger.`);
+    async (orderId: string, _reason: string, _refundDeposit: boolean) => {
+      try {
+        await updateOrderStatus(orderId, "CANCELLED");
+        await loadOrders();
+        setSelectedOrderForDrawer(null);
+        showToast("Order cancelled in Firestore & product stock restored.");
+      } catch (err: unknown) {
+        showToast(err instanceof Error ? err.message : "Failed to cancel order");
+      } finally {
+        setOrderForCancel(null);
+      }
     },
-    []
+    [loadOrders]
   );
 
   /**

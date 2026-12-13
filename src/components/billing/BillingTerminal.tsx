@@ -60,6 +60,7 @@ import { CustomerSelector } from "./CustomerSelector";
 import { PaymentModal } from "./PaymentModal";
 import { GSTInvoiceViewModal } from "./GSTInvoiceViewModal";
 import { retailletApi, BackendProduct } from "@/lib/api";
+import { createSale } from "@/lib/services/salesService";
 import { TaxRateBracket } from "@/types/product-management";
 import { cn } from "@/lib/utils";
 
@@ -420,7 +421,7 @@ export function BillingTerminal({ onInvoiceCreated }: BillingTerminalProps) {
   }, [isInterState]);
 
   // --- 5. Payment Completion & Invoice Generation ---
-  const handlePaymentSuccess = (
+  const handlePaymentSuccess = async (
     payments: PaymentRecord[],
     status: InvoiceStatus,
     amountPaid: number,
@@ -429,56 +430,94 @@ export function BillingTerminal({ onInvoiceCreated }: BillingTerminalProps) {
     const today = new Date().toISOString().split("T")[0];
     const nowIso = new Date().toISOString();
 
-    const newInvoice: Invoice = {
-      id: `inv-${Date.now()}`,
-      invoiceNumber: currentInvoiceNumber,
-      invoiceDate: today,
-      dueDate: today,
-      invoiceType: "TAX_INVOICE",
-      status,
-      business: DEFAULT_BUSINESS_PROFILE,
-      customer: selectedCustomer,
-      placeOfSupply: selectedCustomer.state,
-      placeOfSupplyCode: selectedCustomer.stateCode,
-      reverseCharge: false,
-      items: [...cartItems],
-      subtotal: gstCalculations.subtotal,
-      itemDiscountTotal: gstCalculations.totalItemDiscount,
-      billDiscountType,
-      billDiscountValue,
-      billDiscountAmount: gstCalculations.billDiscountAmount,
-      totalDiscount: gstCalculations.totalDiscount,
-      taxableAmount: gstCalculations.taxableAmount,
-      cgstTotal: gstCalculations.totalCGST,
-      sgstTotal: gstCalculations.totalSGST,
-      igstTotal: gstCalculations.totalIGST,
-      totalTax: gstCalculations.totalTax,
-      roundOff: gstCalculations.roundOff,
-      grandTotal: gstCalculations.grandTotal,
-      amountPaid,
-      balanceDue,
-      hsnBreakdown: gstCalculations.hsnSummary,
-      payments,
-      cashierName: "Cashier 01 (POS Terminal)",
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
+    try {
+      const savedSale = await createSale({
+        customerId: selectedCustomer.id !== "walk-in" ? selectedCustomer.id : null,
+        customerName: selectedCustomer.name,
+        customerGstin: selectedCustomer.gstin || null,
+        isInterstate: isInterState,
+        items: cartItems.map((ci) => ({
+          productId: ci.productId,
+          productName: ci.name,
+          sku: ci.sku || "",
+          quantity: ci.quantity,
+          unitPrice: ci.unitPrice,
+          gstRate: ci.taxRate,
+          discountAmount: ci.discountAmount,
+        })),
+        billDiscount: gstCalculations.billDiscountAmount,
+        paymentMethod: payments[0]?.method || "CASH",
+        amountPaid,
+        notes: "",
+      });
 
-    // Update state
-    setInvoices((prev) => [newInvoice, ...prev]);
-    if (onInvoiceCreated) {
-      onInvoiceCreated(newInvoice);
+      // Reflect reduced quantities immediately in local POS product list
+      setProducts((prev) =>
+        prev.map((prod) => {
+          const soldQty = cartItems
+            .filter((ci) => ci.productId === prod.id)
+            .reduce((s, ci) => s + ci.quantity, 0);
+          return soldQty > 0
+            ? { ...prod, stock: Math.max(0, prod.stock - soldQty) }
+            : prod;
+        })
+      );
+
+      const newInvoice: Invoice = {
+        id: savedSale.id,
+        invoiceNumber: savedSale.invoiceNumber || currentInvoiceNumber,
+        invoiceDate: today,
+        dueDate: today,
+        invoiceType: "TAX_INVOICE",
+        status,
+        business: DEFAULT_BUSINESS_PROFILE,
+        customer: selectedCustomer,
+        placeOfSupply: selectedCustomer.state,
+        placeOfSupplyCode: selectedCustomer.stateCode,
+        reverseCharge: false,
+        items: [...cartItems],
+        subtotal: gstCalculations.subtotal,
+        itemDiscountTotal: gstCalculations.totalItemDiscount,
+        billDiscountType,
+        billDiscountValue,
+        billDiscountAmount: gstCalculations.billDiscountAmount,
+        totalDiscount: gstCalculations.totalDiscount,
+        taxableAmount: gstCalculations.taxableAmount,
+        cgstTotal: gstCalculations.totalCGST,
+        sgstTotal: gstCalculations.totalSGST,
+        igstTotal: gstCalculations.totalIGST,
+        totalTax: gstCalculations.totalTax,
+        roundOff: gstCalculations.roundOff,
+        grandTotal: gstCalculations.grandTotal,
+        amountPaid,
+        balanceDue,
+        hsnBreakdown: gstCalculations.hsnSummary,
+        payments,
+        cashierName: "Cashier 01 (POS Terminal)",
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      setInvoices((prev) => [newInvoice, ...prev]);
+      if (onInvoiceCreated) {
+        onInvoiceCreated(newInvoice);
+      }
+
+      setIsPaymentModalOpen(false);
+      setActiveCreatedInvoice(newInvoice);
+      setIsInvoiceModalOpen(true);
+
+      setCartItems([]);
+      setBillDiscountValue(0);
+      setSelectedCustomer(DEFAULT_WALK_IN_CUSTOMER);
+    } catch (err: unknown) {
+      // Firestore transaction rolled back automatically — stock is untouched
+      alert(
+        err instanceof Error
+          ? `Billing failed (stock restored/unchanged): ${err.message}`
+          : "Billing failed. Stock has not been deducted."
+      );
     }
-
-    // Close tender modal, show generated invoice modal
-    setIsPaymentModalOpen(false);
-    setActiveCreatedInvoice(newInvoice);
-    setIsInvoiceModalOpen(true);
-
-    // Reset cart for next customer
-    setCartItems([]);
-    setBillDiscountValue(0);
-    setSelectedCustomer(DEFAULT_WALK_IN_CUSTOMER);
   };
 
   return (
