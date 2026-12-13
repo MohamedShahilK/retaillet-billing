@@ -102,6 +102,14 @@ export async function createCategory(name: string): Promise<string> {
   return createDocument(COLLECTIONS.CATEGORIES, { name });
 }
 
+export async function updateCategory(id: string, name: string): Promise<void> {
+  await updateDocument(COLLECTIONS.CATEGORIES, id, { name });
+}
+
+export async function deleteCategory(id: string): Promise<void> {
+  await deleteDocument(COLLECTIONS.CATEGORIES, id);
+}
+
 export async function getBrands(): Promise<Array<{ id: string; name: string }>> {
   return queryDocuments<{ name: string }>(
     COLLECTIONS.BRANDS,
@@ -111,6 +119,14 @@ export async function getBrands(): Promise<Array<{ id: string; name: string }>> 
 
 export async function createBrand(name: string): Promise<string> {
   return createDocument(COLLECTIONS.BRANDS, { name });
+}
+
+export async function updateBrand(id: string, name: string): Promise<void> {
+  await updateDocument(COLLECTIONS.BRANDS, id, { name });
+}
+
+export async function deleteBrand(id: string): Promise<void> {
+  await deleteDocument(COLLECTIONS.BRANDS, id);
 }
 
 export async function getUnits(): Promise<
@@ -124,9 +140,75 @@ export async function getUnits(): Promise<
 
 export async function createUnit(
   name: string,
-  shortCode: string
+  shortCode: string,
+  allowDecimals = false
 ): Promise<string> {
-  return createDocument("units", { name, shortCode, allowDecimals: false });
+  return createDocument("units", { name, shortCode, allowDecimals });
+}
+
+export async function updateUnit(
+  id: string,
+  data: { name: string; shortCode: string; allowDecimals?: boolean }
+): Promise<void> {
+  await updateDocument("units", id, data);
+}
+
+export async function deleteUnit(id: string): Promise<void> {
+  await deleteDocument("units", id);
+}
+
+export interface SubTax {
+  name: string;
+  value: number;
+}
+
+export interface TaxConfigRecord {
+  id: string;
+  taxName: string;
+  taxValue: number;
+  taxType: "SINGLE" | "COMPOSITE";
+  subTaxes?: SubTax[];
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export async function getTaxes(): Promise<TaxConfigRecord[]> {
+  return queryDocuments<TaxConfigRecord>("taxes", orderBy("taxValue", "asc"));
+}
+
+export async function createTax(data: {
+  taxName: string;
+  taxValue: number;
+  taxType: "SINGLE" | "COMPOSITE";
+  subTaxes?: SubTax[];
+}): Promise<string> {
+  return createDocument("taxes", {
+    taxName: data.taxName,
+    taxValue: data.taxValue,
+    taxType: data.taxType,
+    subTaxes: data.taxType === "COMPOSITE" ? data.subTaxes || [] : [],
+  });
+}
+
+export async function updateTax(
+  id: string,
+  data: {
+    taxName: string;
+    taxValue: number;
+    taxType: "SINGLE" | "COMPOSITE";
+    subTaxes?: SubTax[];
+  }
+): Promise<void> {
+  await updateDocument("taxes", id, {
+    taxName: data.taxName,
+    taxValue: data.taxValue,
+    taxType: data.taxType,
+    subTaxes: data.taxType === "COMPOSITE" ? data.subTaxes || [] : [],
+  });
+}
+
+export async function deleteTax(id: string): Promise<void> {
+  await deleteDocument("taxes", id);
 }
 
 export async function getProductByBarcode(barcode: string): Promise<Product | null> {
