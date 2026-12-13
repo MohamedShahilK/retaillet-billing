@@ -55,8 +55,8 @@ export interface ProductTableProps {
   onEdit: (product: Product) => void;
   /** Callback to open stock adjustment modal */
   onAdjustStock: (product: Product) => void;
-  /** Callback to view/print barcode label */
-  onViewBarcode: (product: Product) => void;
+  /** Callback to view/print barcode label (deprecated) */
+  onViewBarcode?: (product: Product) => void;
   /** Callback to delete product */
   onDelete: (product: Product) => void;
   /** Callback to toggle product active status */
@@ -202,17 +202,6 @@ export function ProductTable({
                 </div>
               </th>
 
-              {/* SKU & Barcode */}
-              <th
-                onClick={() => onSortChange("sku")}
-                className="py-3 px-4 cursor-pointer hover:text-slate-900 transition-colors"
-              >
-                <div className="flex items-center gap-1.5">
-                  <span>SKU & Barcode</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
-
               {/* Purchase / Cost Price */}
               <th
                 onClick={() => onSortChange("purchasePrice")}
@@ -260,7 +249,7 @@ export function ProductTable({
           <tbody className="divide-y divide-slate-100 text-xs">
             {products.length === 0 ? (
               <tr>
-                <td colSpan={9} className="p-0">
+                <td colSpan={8} className="p-0">
                   {!isFullyConnected ? (
                     <ServerOfflineCard entityName="products" />
                   ) : (
@@ -357,42 +346,6 @@ export function ProductTable({
                       </div>
                     </td>
 
-                    {/* SKU & Barcode */}
-                    <td className="py-3 px-4 font-mono">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-1">
-                          <span className="font-bold text-slate-800 text-[11px]">
-                            {product.sku}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(product.sku)}
-                            title="Copy SKU"
-                            className="p-0.5 text-slate-400 hover:text-slate-700 transition-colors"
-                          >
-                            {copiedCode === product.sku ? (
-                              <Check className="w-3 h-3 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
-                        </div>
-
-                        <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                          <BarcodeIcon className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{product.barcode}</span>
-                          <button
-                            type="button"
-                            onClick={() => onViewBarcode(product)}
-                            title="Preview / Print Barcode"
-                            className="text-[10px] text-orange-600 hover:underline font-sans font-medium ml-1"
-                          >
-                            View
-                          </button>
-                        </div>
-                      </div>
-                    </td>
-
                     {/* Cost Price */}
                     <td className="py-3 px-4 text-right font-medium text-slate-600">
                       {formatCurrency(product.purchasePrice, true)}
@@ -441,12 +394,12 @@ export function ProductTable({
                         ) : isLowStock ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
                             <AlertTriangle className="w-3 h-3 text-amber-600" />
-                            Low Stock ({product.currentStock} {product.unit.shortCode})
+                            Low Stock ({product.currentStock})
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            {product.currentStock} {product.unit.shortCode}
+                            {product.currentStock}
                           </span>
                         )}
 
@@ -520,18 +473,6 @@ export function ProductTable({
                             >
                               <Sliders className="w-3.5 h-3.5 text-slate-400" />
                               <span>Adjust Stock</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                onViewBarcode(product);
-                              }}
-                              className="w-full flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                            >
-                              <BarcodeIcon className="w-3.5 h-3.5 text-slate-400" />
-                              <span>View Barcode</span>
                             </button>
 
                             <div className="my-1 border-t border-slate-100" />

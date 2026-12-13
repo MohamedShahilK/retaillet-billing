@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Box,
@@ -21,6 +21,8 @@ import { SelectDropdown } from "@/components/common/SelectDropdown";
 import { CategoryBrandUnitManagerModal } from "@/components/products/CategoryBrandUnitManagerModal";
 import {
   createProduct,
+  updateProduct,
+  getProductById,
   getCategories,
   getBrands,
   getTaxes,
@@ -37,8 +39,11 @@ interface TaxonomyOption {
   shortCode?: string;
 }
 
-export default function NewProductPage() {
+function ProductFormPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("id");
+  const isEditMode = Boolean(editId);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isOpenMobile, setIsOpenMobile] = useState(false);
   const [isPosOpen, setIsPosOpen] = useState(false);
@@ -70,6 +75,42 @@ export default function NewProductPage() {
   React.useEffect(() => {
     loadTaxonomies();
   }, []);
+
+  React.useEffect(() => {
+    if (!editId) return;
+    getProductById(editId)
+      .then((prod) => {
+        if (!prod) return;
+        const raw = prod as unknown as Record<string, unknown>;
+        setName(prod.name || "");
+        if (prod.category?.id) setCategoryId(prod.category.id);
+        if (prod.brand?.id) setBrandId(prod.brand.id);
+        if (raw.taxId) setSelectedTaxId(String(raw.taxId));
+        setPurchasePrice(
+          raw.purchasePrice !== undefined || raw.costPrice !== undefined
+            ? String(raw.purchasePrice ?? raw.costPrice ?? "")
+            : ""
+        );
+        setSellingPrice(
+          raw.sellingPrice !== undefined ? String(raw.sellingPrice ?? "") : ""
+        );
+        setHsnCode(raw.hsnCode ? String(raw.hsnCode) : "");
+        setCurrentStock(
+          raw.currentStock !== undefined || raw.stockQuantity !== undefined
+            ? String(raw.currentStock ?? raw.stockQuantity ?? "")
+            : ""
+        );
+        setMinStock(
+          raw.minStock !== undefined || raw.minStockLevel !== undefined
+            ? String(raw.minStock ?? raw.minStockLevel ?? "")
+            : ""
+        );
+        if (prod.status) setStatus(prod.status);
+        if (prod.description) setDescription(prod.description);
+        if (prod.imageUrl) setImageUrl(prod.imageUrl);
+      })
+      .catch(() => {});
+  }, [editId]);
   const [purchasePrice, setPurchasePrice] = useState<string>("");
   const [sellingPrice, setSellingPrice] = useState<string>("");
   const [hsnCode, setHsnCode] = useState("");
@@ -150,8 +191,13 @@ export default function NewProductPage() {
         updatedAt: new Date().toISOString(),
       };
 
-      await createProduct(productPayload, imageFile);
-      setSuccess(`"${name.trim()}" saved to Firestore products collection.`);
+      if (editId) {
+        await updateProduct(editId, productPayload, imageFile);
+        setSuccess(`"${name.trim()}" updated in Firestore products collection.`);
+      } else {
+        await createProduct(productPayload, imageFile);
+        setSuccess(`"${name.trim()}" saved to Firestore products collection.`);
+      }
       setTimeout(() => router.push("/inventory/products"), 900);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to save product");
@@ -193,7 +239,7 @@ export default function NewProductPage() {
                 <span className="p-2 rounded-xl bg-indigo-600 text-white shadow-xs">
                   <Box className="w-5 h-5" />
                 </span>
-                <span>Add New Product</span>
+                <span>{isEditMode ? "Edit Product" : "Add New Product"}</span>
               </h1>
             </div>
           </div>
@@ -507,7 +553,13 @@ export default function NewProductPage() {
                 ) : (
                   <Save className="w-4 h-4" />
                 )}
-                <span>{saving ? "Saving to Firestore..." : "Save Product"}</span>
+                <span>
+                  {saving
+                    ? "Saving to Firestore..."
+                    : isEditMode
+                    ? "Update Product"
+                    : "Save Product"}
+                </span>
               </button>
             </div>
           </form>
@@ -544,5 +596,13 @@ export default function NewProductPage() {
         defaultTab="taxes"
       />
     </div>
+  );
+}
+
+export default function NewProductPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading product form...</div>}>
+      <ProductFormPageContent />
+    </Suspense>
   );
 }

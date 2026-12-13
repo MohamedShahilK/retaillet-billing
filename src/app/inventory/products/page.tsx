@@ -22,6 +22,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Box,
   Plus,
@@ -53,6 +54,7 @@ import { retailletApi, BackendProduct } from "@/lib/api";
 import {
   createProduct as createFirestoreProduct,
   updateProduct as updateFirestoreProduct,
+  deleteProduct as deleteFirestoreProduct,
 } from "@/lib/services/productService";
 import {
   Product,
@@ -72,6 +74,7 @@ import { formatCurrency, cn } from "@/lib/utils";
  * Main Product Management Page Component
  */
 export default function ProductsManagementPage() {
+  const router = useRouter();
   // --- 1. Layout & Shell State ---
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isOpenMobile, setIsOpenMobile] = useState(false);
@@ -300,10 +303,9 @@ export default function ProductsManagementPage() {
     setIsFormModalOpen(true);
   };
 
-  // Open Form for Editing Existing Product
+  // Open Edit Product Page
   const handleEditProduct = (product: Product) => {
-    setProductToEdit(product);
-    setIsFormModalOpen(true);
+    router.push(`/inventory/products/new?id=${product.id}`);
   };
 
   // Commit Save (Create or Update)
@@ -410,18 +412,29 @@ export default function ProductsManagementPage() {
     setProductToDelete(product);
   };
 
-  const confirmDeleteProduct = () => {
-    if (productToDelete) {
-      setProducts((prev) => prev.filter((p) => p.id !== productToDelete.id));
-      showToast(`Deleted product "${productToDelete.name}"`);
+  const confirmDeleteProduct = async () => {
+    if (!productToDelete) return;
+    const target = productToDelete;
+    try {
+      await deleteFirestoreProduct(target.id);
+      setProducts((prev) => prev.filter((p) => p.id !== target.id));
+      showToast(`Deleted product "${target.name}"`);
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Failed to delete product");
+    } finally {
       setProductToDelete(null);
     }
   };
 
   // Bulk Operations
-  const handleBulkDelete = (ids: string[]) => {
-    setProducts((prev) => prev.filter((p) => !ids.includes(p.id)));
-    showToast(`Deleted ${ids.length} products`);
+  const handleBulkDelete = async (ids: string[]) => {
+    try {
+      await Promise.all(ids.map((id) => deleteFirestoreProduct(id)));
+      setProducts((prev) => prev.filter((p) => !ids.includes(p.id)));
+      showToast(`Deleted ${ids.length} products`);
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Failed to delete products");
+    }
   };
 
   const handleBulkStatusChange = (ids: string[], status: "active" | "inactive") => {
@@ -813,8 +826,8 @@ export default function ProductsManagementPage() {
                 Are you sure you want to delete{" "}
                 <strong className="text-slate-800">
                   {productToDelete.name}
-                </strong>{" "}
-                ({productToDelete.sku})? This action cannot be undone.
+                </strong>
+                ? This action cannot be undone.
               </p>
             </div>
             <div className="flex items-center justify-center gap-2.5 pt-2">
