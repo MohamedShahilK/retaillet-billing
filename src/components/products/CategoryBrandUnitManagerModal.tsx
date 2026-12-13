@@ -81,8 +81,7 @@ export function CategoryBrandUnitManagerModal({
   const [taxValue, setTaxValue] = useState("");
   const [taxType, setTaxType] = useState<"SINGLE" | "COMPOSITE">("COMPOSITE");
   const [subTaxes, setSubTaxes] = useState<SubTax[]>([
-    { name: "CGST", value: 9 },
-    { name: "SGST", value: 9 },
+    { name: "", value: 0 },
   ]);
 
   // Inline edit state
@@ -568,10 +567,7 @@ export function CategoryBrandUnitManagerModal({
                   setTaxName("");
                   setTaxValue("");
                   setTaxType("COMPOSITE");
-                  setSubTaxes([
-                    { name: "CGST", value: 9 },
-                    { name: "SGST", value: 9 },
-                  ]);
+                  setSubTaxes([{ name: "", value: 0 }]);
                   await loadAll();
                 }}
                 className="space-y-3"

@@ -24,9 +24,11 @@ import {
   getCategories,
   getBrands,
   getUnits,
+  getTaxes,
   createCategory,
   createBrand,
   createUnit,
+  type TaxConfigRecord,
 } from "@/lib/services/productService";
 import { TaxRateBracket, ItemStatus, Product } from "@/types/product-management";
 import { formatCurrency } from "@/lib/utils";
@@ -36,8 +38,6 @@ interface TaxonomyOption {
   name: string;
   shortCode?: string;
 }
-
-const TAX_RATES: TaxRateBracket[] = [0, 5, 12, 18, 28];
 
 export default function NewProductPage() {
   const router = useRouter();
@@ -49,6 +49,7 @@ export default function NewProductPage() {
   const [categories, setCategories] = useState<TaxonomyOption[]>([]);
   const [brands, setBrands] = useState<TaxonomyOption[]>([]);
   const [units, setUnits] = useState<TaxonomyOption[]>([]);
+  const [taxes, setTaxes] = useState<TaxConfigRecord[]>([]);
   const [loadingTaxonomies, setLoadingTaxonomies] = useState(true);
 
   const [name, setName] = useState("");
@@ -57,23 +58,25 @@ export default function NewProductPage() {
   const [categoryId, setCategoryId] = useState("");
   const [brandId, setBrandId] = useState("");
   const [unitId, setUnitId] = useState("");
+  const [selectedTaxId, setSelectedTaxId] = useState("");
 
   React.useEffect(() => {
-    Promise.all([getCategories(), getBrands(), getUnits()])
-      .then(([cats, brs, uns]) => {
+    Promise.all([getCategories(), getBrands(), getUnits(), getTaxes()])
+      .then(([cats, brs, uns, txs]) => {
         setCategories(cats);
         setBrands(brs);
         setUnits(uns);
+        setTaxes(txs);
         if (cats[0]) setCategoryId(cats[0].id);
         if (brs[0]) setBrandId(brs[0].id);
         if (uns[0]) setUnitId(uns[0].id);
+        if (txs[0]) setSelectedTaxId(txs[0].id);
       })
       .catch(() => {})
       .finally(() => setLoadingTaxonomies(false));
   }, []);
   const [purchasePrice, setPurchasePrice] = useState<string>("0");
   const [sellingPrice, setSellingPrice] = useState<string>("0");
-  const [taxRate, setTaxRate] = useState<TaxRateBracket>(18);
   const [hsnCode, setHsnCode] = useState("8517");
   const [currentStock, setCurrentStock] = useState<string>("0");
   const [minStock, setMinStock] = useState<string>("5");
@@ -130,6 +133,8 @@ export default function NewProductPage() {
         return;
       }
 
+      const selectedTax = taxes.find((t) => t.id === selectedTaxId);
+
       const productPayload: Omit<Product, "id"> & Record<string, unknown> = {
         name: name.trim(),
         sku: sku.trim() || `SKU-${Date.now().toString().slice(-6)}`,
@@ -146,7 +151,11 @@ export default function NewProductPage() {
         purchasePrice: costNum,
         sellingPrice: sellNum,
         costPrice: costNum,
-        taxRate,
+        taxRate: (selectedTax ? selectedTax.taxValue : 0) as TaxRateBracket,
+        taxId: selectedTax ? selectedTax.id : null,
+        taxName: selectedTax ? selectedTax.taxName : null,
+        taxType: selectedTax ? selectedTax.taxType : null,
+        subTaxes: selectedTax?.subTaxes || [],
         hsnCode: hsnCode.trim() || "8517",
         currentStock: Number(currentStock) || 0,
         stockQuantity: Number(currentStock) || 0,
@@ -452,25 +461,38 @@ export default function NewProductPage() {
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                      GST Tax Rate (%)
-                    </label>
-                    <div className="flex gap-2">
-                      {TAX_RATES.map((rate) => (
-                        <button
-                          key={rate}
-                          type="button"
-                          onClick={() => setTaxRate(rate)}
-                          className={`flex-1 py-2 rounded-xl text-xs font-semibold border transition-all ${
-                            taxRate === rate
-                              ? "bg-indigo-600 text-white border-indigo-600"
-                              : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                          }`}
-                        >
-                          {rate}%
-                        </button>
-                      ))}
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-xs font-semibold text-slate-600">
+                        Tax Rate
+                      </label>
+                      <Link
+                        href="/inventory/taxonomies"
+                        className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700"
+                      >
+                        Manage Taxes
+                      </Link>
                     </div>
+                    <SelectDropdown
+                      value={selectedTaxId}
+                      onChange={setSelectedTaxId}
+                      disabled={loadingTaxonomies}
+                      placeholder={
+                        taxes.length === 0
+                          ? "No taxes configured"
+                          : "Select tax rate..."
+                      }
+                      clearLabel="No tax (0%)"
+                      options={taxes.map((t) => ({
+                        value: t.id,
+                        label: `${t.taxName} (${t.taxValue}%)`,
+                        hint:
+                          t.taxType === "COMPOSITE"
+                            ? (t.subTaxes || [])
+                                .map((s) => `${s.name} ${s.value}%`)
+                                .join(" + ")
+                            : "Single rate",
+                      }))}
+                    />
                   </div>
 
                   <div>

@@ -6,6 +6,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   Menu,
   ChevronsLeft,
@@ -17,6 +18,11 @@ import {
   Minimize,
   LogOut,
   ChevronDown,
+  Box,
+  Receipt,
+  ShoppingBag,
+  Layers,
+  Users,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
@@ -46,6 +52,7 @@ export function Header({
   const { user, logout } = useAuth();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -110,15 +117,71 @@ export function Header({
 
       {/* Right Segment: Primary Actions + Fullscreen + User Profile */}
       <div className="flex items-center gap-2 sm:gap-3">
-        {onAddNew && (
+        <div className="relative">
           <button
-            onClick={onAddNew}
+            type="button"
+            onClick={() => {
+              if (onAddNew) {
+                onAddNew();
+              } else {
+                setIsAddMenuOpen((prev) => !prev);
+              }
+            }}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-95 rounded-xl shadow-xs shadow-indigo-600/25 transition-all"
           >
             <Plus className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Add New</span>
+            {!onAddNew && <ChevronDown className="w-3 h-3 opacity-80 hidden sm:inline" />}
           </button>
-        )}
+
+          {!onAddNew && isAddMenuOpen && (
+            <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50">
+              <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                Quick Create
+              </div>
+              <Link
+                href="/inventory/products/new"
+                onClick={() => setIsAddMenuOpen(false)}
+                className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-indigo-600"
+              >
+                <Box className="w-3.5 h-3.5 text-indigo-500" />
+                <span>New Product</span>
+              </Link>
+              <Link
+                href="/billing"
+                onClick={() => setIsAddMenuOpen(false)}
+                className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-indigo-600"
+              >
+                <Receipt className="w-3.5 h-3.5 text-emerald-500" />
+                <span>New Bill / Invoice</span>
+              </Link>
+              <Link
+                href="/orders/new"
+                onClick={() => setIsAddMenuOpen(false)}
+                className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-indigo-600"
+              >
+                <ShoppingBag className="w-3.5 h-3.5 text-violet-500" />
+                <span>New Order</span>
+              </Link>
+              <Link
+                href="/inventory/taxonomies"
+                onClick={() => setIsAddMenuOpen(false)}
+                className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-indigo-600"
+              >
+                <Layers className="w-3.5 h-3.5 text-amber-500" />
+                <span>Category / Brand / Tax</span>
+              </Link>
+              <Link
+                href="/customers"
+                onClick={() => setIsAddMenuOpen(false)}
+                className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-indigo-600"
+              >
+                <Users className="w-3.5 h-3.5 text-blue-500" />
+                <span>New Customer</span>
+              </Link>
+            </div>
+          )}
+        </div>
 
         <button
           onClick={onOpenPos}
