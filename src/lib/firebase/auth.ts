@@ -1,5 +1,6 @@
 import {
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
   signOut as firebaseSignOut,
   sendPasswordResetEmail,
   onAuthStateChanged,
@@ -8,10 +9,31 @@ import {
   type Unsubscribe,
 } from "firebase/auth";
 import { getFirebaseAuth } from "./firebase";
+import { saveUserDoc } from "@/lib/services/userService";
 
 export async function signIn(email: string, password: string) {
   const auth = getFirebaseAuth();
   return signInWithEmailAndPassword(auth, email, password);
+}
+
+export async function signUp(
+  email: string,
+  password: string,
+  displayName?: string,
+  isTestUser = false
+) {
+  const auth = getFirebaseAuth();
+  const cred = await createUserWithEmailAndPassword(auth, email, password);
+  const name = displayName?.trim() || email.split("@")[0];
+  await updateProfile(cred.user, { displayName: name });
+  await saveUserDoc({
+    uid: cred.user.uid,
+    displayName: name,
+    email: cred.user.email || email,
+    role: isTestUser ? "test" : "owner",
+    isTestUser,
+  });
+  return cred;
 }
 
 export async function signOut() {

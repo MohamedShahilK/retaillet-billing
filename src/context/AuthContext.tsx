@@ -5,6 +5,7 @@ import type { User } from "firebase/auth";
 import {
   subscribeToAuthChanges,
   signIn,
+  signUp,
   signOut,
   resetPassword,
   updateUserProfile,
@@ -15,6 +16,7 @@ interface AuthContextType {
   loading: boolean;
   isConfigured: boolean;
   login: (email: string, password: string) => Promise<void>;
+  signup: (email: string, password: string, displayName?: string) => Promise<void>;
   logout: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
   updateProfile: (data: { displayName?: string; photoURL?: string }) => Promise<void>;
@@ -48,6 +50,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signIn(email, password);
   };
 
+  const signup = async (email: string, password: string, displayName?: string) => {
+    await signUp(email, password, displayName);
+  };
+
   const logout = async () => {
     await signOut();
   };
@@ -67,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         isConfigured: configured,
         login,
+        signup,
         logout,
         sendPasswordReset,
         updateProfile,
