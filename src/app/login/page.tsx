@@ -62,8 +62,8 @@ export default function LoginPage() {
     try {
       const list = await getTestUsers();
       setTestUsers(list);
-    } catch {
-      // ignore if rules block unauthenticated reads
+    } catch (err: unknown) {
+      console.warn("Unable to load test users:", err);
     } finally {
       setLoadingTestUsers(false);
     }

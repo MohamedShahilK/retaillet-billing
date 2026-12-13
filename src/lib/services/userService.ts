@@ -63,8 +63,7 @@ export async function saveUserDoc(params: {
 export async function getTestUsers(): Promise<UserDoc[]> {
   return queryDocuments<UserDoc>(
     COLLECTIONS.USERS,
-    where("isTestUser", "==", true),
-    orderBy("createdAt", "desc")
+    where("isTestUser", "==", true)
   );
 }
 
