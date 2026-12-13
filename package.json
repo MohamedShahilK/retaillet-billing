@@ -9,8 +9,10 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@firebase/firestore": "^4.21.0",
     "@tailwindcss/postcss": "^4.0.0",
     "clsx": "^2.1.1",
+    "firebase": "^13.5.0",
     "lucide-react": "^1.73.0",
     "nanoid": "^5.0.9",
     "next": "16.4.6",

@@ -1,0 +1,124 @@
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  addDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  query,
+  where,
+  orderBy,
+  limit,
+  serverTimestamp,
+  runTransaction,
+  writeBatch,
+  type QueryConstraint,
+  type DocumentData,
+  type Transaction,
+  type WriteBatch,
+} from "firebase/firestore";
+import { getFirebaseDb } from "./firebase";
+
+export const COLLECTIONS = {
+  USERS: "users",
+  BUSINESS_SETTINGS: "businessSettings",
+  PRODUCTS: "products",
+  CATEGORIES: "categories",
+  BRANDS: "brands",
+  CUSTOMERS: "customers",
+  SUPPLIERS: "suppliers",
+  SALES: "sales",
+  PURCHASES: "purchases",
+  ORDERS: "orders",
+  EXPENSES: "expenses",
+  STOCK_MOVEMENTS: "stockMovements",
+  PAYMENTS: "payments",
+  RETURNS: "returns",
+  INVOICE_COUNTERS: "invoiceCounters",
+} as const;
+
+export function getCollectionRef(collectionName: string) {
+  return collection(getFirebaseDb(), collectionName);
+}
+
+export function getDocRef(collectionName: string, id: string) {
+  return doc(getFirebaseDb(), collectionName, id);
+}
+
+export async function getDocument<T = DocumentData>(
+  collectionName: string,
+  id: string
+): Promise<(T & { id: string }) | null> {
+  const snap = await getDoc(getDocRef(collectionName, id));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...(snap.data() as T) };
+}
+
+export async function queryDocuments<T = DocumentData>(
+  collectionName: string,
+  ...constraints: QueryConstraint[]
+): Promise<Array<T & { id: string }>> {
+  const q = query(getCollectionRef(collectionName), ...constraints);
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...(d.data() as T) }));
+}
+
+export async function createDocument<T extends DocumentData>(
+  collectionName: string,
+  data: T
+): Promise<string> {
+  const ref = await addDoc(getCollectionRef(collectionName), {
+    ...data,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+export async function setDocument<T extends DocumentData>(
+  collectionName: string,
+  id: string,
+  data: T,
+  merge = true
+): Promise<void> {
+  await setDoc(
+    getDocRef(collectionName, id),
+    {
+      ...data,
+      updatedAt: serverTimestamp(),
+    },
+    { merge }
+  );
+}
+
+export async function updateDocument<T extends DocumentData>(
+  collectionName: string,
+  id: string,
+  data: Partial<T>
+): Promise<void> {
+  await updateDoc(getDocRef(collectionName, id), {
+    ...data,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function deleteDocument(
+  collectionName: string,
+  id: string
+): Promise<void> {
+  await deleteDoc(getDocRef(collectionName, id));
+}
+
+export async function executeTransaction<T>(
+  updateFunction: (transaction: Transaction) => Promise<T>
+): Promise<T> {
+  return runTransaction(getFirebaseDb(), updateFunction);
+}
+
+export function createBatch(): WriteBatch {
+  return writeBatch(getFirebaseDb());
+}
+
+export { where, orderBy, limit, serverTimestamp };

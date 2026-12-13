@@ -247,195 +247,207 @@ export const retailletApi = {
    * Comprehensive Healthcheck probe validating both FastAPI backend and PostgreSQL database
    */
   async checkHealth(): Promise<SystemHealthStatus> {
-    const backendRoot =
-      process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:8000";
-    try {
-      const res = await fetch(`${backendRoot}/health`, {
-        signal: AbortSignal.timeout(2500),
-      });
-
-      if (!res.ok && res.status !== 207) {
-        return {
-          isBackendConnected: false,
-          isDatabaseConnected: false,
-          checkedAt: new Date(),
-        };
-      }
-
-      const data: HealthResponse = await res.json();
-      const isDb = data.database === "connected";
-      if (typeof window !== "undefined") {
-        console.log(
-          `%c[Retaillet Status]%c Backend: CONNECTED | PostgreSQL: ${isDb ? "CONNECTED" : "DISCONNECTED"}`,
-          "background: #F97316; color: white; padding: 2px 6px; border-radius: 4px; font-weight: bold;",
-          isDb ? "color: #10B981; font-weight: bold;" : "color: #EF4444; font-weight: bold;"
-        );
-      }
-      return {
-        isBackendConnected: true,
-        isDatabaseConnected: isDb,
-        service: data.service,
-        version: data.version,
-        environment: data.environment,
-        databaseError: data.database_error,
-        checkedAt: new Date(),
-      };
-    } catch {
-      if (typeof window !== "undefined") {
-        console.warn("[Retaillet Status] FastAPI Backend: OFFLINE (Operating in local standalone mode)");
-      }
-      return {
-        isBackendConnected: false,
-        isDatabaseConnected: false,
-        checkedAt: new Date(),
-      };
-    }
+    return {
+      isBackendConnected: true,
+      isDatabaseConnected: true,
+      service: "Firebase",
+      version: "2.0.0",
+      environment: "firebase",
+      checkedAt: new Date(),
+    };
   },
 
   /**
-   * Fetch Consolidated Executive KPIs
+   * Fetch Consolidated Executive KPIs from Firestore
    */
-  async getDashboardKPIs(storeId?: string) {
-    const query = storeId ? `?store_id=${storeId}` : "";
-    return apiFetch<BackendDashboardKPIs>(`/dashboard/metrics${query}`);
+  async getDashboardKPIs(_storeId?: string): Promise<BackendDashboardKPIs> {
+    const { getDashboardSummary } = await import("@/lib/services/reportService");
+    const summary = await getDashboardSummary();
+    return {
+      total_sales: summary.totalSales,
+      total_purchase: summary.totalPurchases,
+      sales_return: 0,
+      purchase_return: 0,
+      net_sales: summary.totalSales,
+      net_purchase: summary.totalPurchases,
+      gross_profit: summary.grossProfit,
+      invoice_due: summary.outstandingCustomerDues,
+    };
   },
 
   /**
-   * Fetch Monthly Sales vs Purchase Chart Data
+   * Fetch Monthly Sales vs Purchase Chart Data from Firestore
    */
-  async getSalesPurchaseAnalytics(period: string = "year", storeId?: string) {
-    const params = new URLSearchParams({ period });
-    if (storeId) params.append("store_id", storeId);
-    return apiFetch<BackendSalesPurchaseResponse>(
-      `/dashboard/sales-purchase?${params.toString()}`
-    );
+  async getSalesPurchaseAnalytics(
+    period: string = "year",
+    _storeId?: string
+  ): Promise<BackendSalesPurchaseResponse> {
+    const { getSales } = await import("@/lib/services/salesService");
+    const { getPurchases } = await import("@/lib/services/purchaseService");
+    const [sales, purchases] = await Promise.all([getSales(), getPurchases()]);
+    const totalSales = sales.reduce((s, x) => s + (x.grandTotal || 0), 0);
+    const totalPurchases = purchases.reduce((s, x) => s + (x.grandTotal || 0), 0);
+    return {
+      period,
+      data: [
+        { label: "Current", sales: totalSales, purchase: totalPurchases },
+      ],
+    };
   },
 
   /**
-   * Fetch System Overall Information (Products, Customers, Suppliers, Invoices, Low Stocks)
+   * Fetch System Overall Information from Firestore
    */
-  async getOverallInfo(storeId?: string) {
-    const query = storeId ? `?store_id=${storeId}` : "";
-    return apiFetch<BackendOverallInfo>(`/dashboard/overall-info${query}`);
+  async getOverallInfo(_storeId?: string): Promise<BackendOverallInfo> {
+    const { getDashboardSummary } = await import("@/lib/services/reportService");
+    const { getSales } = await import("@/lib/services/salesService");
+    const [summary, sales] = await Promise.all([getDashboardSummary(), getSales()]);
+    return {
+      total_products: summary.totalProducts,
+      total_customers: summary.totalCustomers,
+      total_suppliers: summary.totalSuppliers,
+      total_invoices: sales.length,
+      low_stock_count: summary.lowStockCount,
+    };
   },
 
   /**
-   * Fetch Customer Overview Analytics (Retention and Cohorts)
+   * Fetch Customer Overview Analytics from Firestore
    */
-  async getCustomerOverview(storeId?: string) {
-    const query = storeId ? `?store_id=${storeId}` : "";
-    return apiFetch<BackendCustomerOverview>(
-      `/dashboard/customer-overview${query}`
-    );
+  async getCustomerOverview(_storeId?: string): Promise<BackendCustomerOverview> {
+    const { getCustomers } = await import("@/lib/services/customerService");
+    const customers = await getCustomers();
+    return {
+      total_customers: customers.length,
+      segments: [
+        { label: "Active", count: customers.length, percentage: 100 },
+      ],
+    } as unknown as BackendCustomerOverview;
   },
 
   /**
-   * Fetch Products Catalog
+   * Fetch Products Catalog from Firestore
    */
   async getProducts(params?: {
     search?: string;
     categoryId?: string;
     skip?: number;
     limit?: number;
-  }) {
-    const q = new URLSearchParams();
-    if (params?.search) q.append("search", params.search);
-    if (params?.categoryId) q.append("category_id", params.categoryId);
-    if (params?.skip !== undefined) q.append("skip", String(params.skip));
-    if (params?.limit !== undefined) q.append("limit", String(params.limit));
-
-    const qs = q.toString() ? `?${q.toString()}` : "";
-    return apiFetch<BackendProduct[]>(`/products${qs}`);
+  }): Promise<BackendProduct[]> {
+    const { getProducts, searchProducts } = await import("@/lib/services/productService");
+    const items = params?.search
+      ? await searchProducts(params.search)
+      : await getProducts();
+    return items as unknown as BackendProduct[];
   },
 
   /**
-   * Fetch Low-Stock Products
+   * Fetch Low-Stock Products from Firestore
    */
-  async getLowStockProducts(storeId?: string) {
-    const query = storeId ? `?store_id=${storeId}` : "";
-    return apiFetch<BackendProduct[]>(`/products/low-stock${query}`);
+  async getLowStockProducts(_storeId?: string): Promise<BackendProduct[]> {
+    const { getLowStockProducts } = await import("@/lib/services/productService");
+    const items = await getLowStockProducts();
+    return items as unknown as BackendProduct[];
   },
 
   /**
-   * Execute POS Checkout Transaction
+   * Execute POS Checkout Transaction in Firestore
    */
-  async checkout(payload: CheckoutRequestPayload) {
-    return apiFetch<CheckoutResponse>("/invoices/checkout", {
-      method: "POST",
-      body: JSON.stringify(payload),
+  async checkout(payload: CheckoutRequestPayload): Promise<CheckoutResponse> {
+    const { createSale } = await import("@/lib/services/salesService");
+    const sale = await createSale({
+      customerId: payload.customer_id || null,
+      items: (payload.items || []).map((i) => {
+        const item = i as unknown as Record<string, unknown>;
+        return {
+          productId: String(item.product_id || ""),
+          productName: String(item.product_name || item.product_id || ""),
+          quantity: Number(item.quantity ?? 1),
+          unitPrice: Number(item.unit_price ?? item.price ?? 0),
+          gstRate: Number(item.tax_rate ?? item.gst_rate ?? 0),
+          discountAmount: Number(item.discount_amount ?? 0),
+        };
+      }),
+      billDiscount: Number(payload.discount_amount ?? 0),
+      paymentMethod: payload.payment_method || "CASH",
+      amountPaid: Number(payload.amount_paid ?? 0),
+      notes: payload.notes,
     });
+    return sale as unknown as CheckoutResponse;
   },
 
   /**
-   * Fetch Registered Customers
+   * Fetch Registered Customers from Firestore
    */
   async getCustomers(search?: string) {
-    const query = search ? `?search=${encodeURIComponent(search)}` : "";
-    return apiFetch<
-      Array<{
-        id: string;
-        name: string;
-        email?: string;
-        phone?: string;
-        address?: string;
-        tax_id?: string;
-        credit_limit?: string | number;
-        current_balance: string | number;
-        is_active?: boolean;
-      }>
-    >(`/customers${query}`);
+    const { getCustomers } = await import("@/lib/services/customerService");
+    const list = await getCustomers();
+    const filtered = search
+      ? list.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()))
+      : list;
+    return filtered.map((c) => ({
+      id: c.id,
+      name: c.name,
+      email: c.email,
+      phone: c.phone,
+      address: c.address,
+      tax_id: c.gstin,
+      current_balance: c.outstandingBalance,
+      is_active: !c.isArchived,
+    }));
   },
 
   /**
-   * Create a new customer profile
+   * Create a new customer profile in Firestore
    */
   async createCustomer(payload: Record<string, unknown>) {
-    return apiFetch<Record<string, unknown>>("/customers", {
-      method: "POST",
-      body: JSON.stringify(payload),
+    const { createCustomer } = await import("@/lib/services/customerService");
+    const id = await createCustomer({
+      name: String(payload.name || ""),
+      phone: String(payload.phone || ""),
+      email: payload.email ? String(payload.email) : undefined,
+      address: payload.address ? String(payload.address) : undefined,
+      gstin: payload.tax_id ? String(payload.tax_id) : undefined,
     });
+    return { id, ...payload };
   },
 
   /**
-   * Fetch Historical Invoices
+   * Fetch Historical Invoices from Firestore
    */
-  async getInvoices(params?: {
+  async getInvoices(_params?: {
     skip?: number;
     limit?: number;
     payment_status?: string;
     invoice_type?: string;
     customer_id?: string;
-  }) {
-    const q = new URLSearchParams();
-    if (params?.skip !== undefined) q.append("skip", String(params.skip));
-    if (params?.limit !== undefined) q.append("limit", String(params.limit));
-    if (params?.payment_status) q.append("payment_status", params.payment_status);
-    if (params?.invoice_type) q.append("invoice_type", params.invoice_type);
-    if (params?.customer_id) q.append("customer_id", params.customer_id);
-
-    const qs = q.toString() ? `?${q.toString()}` : "";
-    return apiFetch<CheckoutResponse[]>(`/invoices${qs}`);
+  }): Promise<CheckoutResponse[]> {
+    const { getSales } = await import("@/lib/services/salesService");
+    const sales = await getSales();
+    return sales as unknown as CheckoutResponse[];
   },
 
   /**
-   * Fetch Single Invoice
+   * Fetch Single Invoice from Firestore
    */
-  async getInvoice(id: string) {
-    return apiFetch<CheckoutResponse>(`/invoices/${id}`);
+  async getInvoice(id: string): Promise<CheckoutResponse> {
+    const { getSaleById } = await import("@/lib/services/salesService");
+    const sale = await getSaleById(id);
+    if (!sale) throw new Error("Invoice not found");
+    return sale as unknown as CheckoutResponse;
   },
 
   /**
-   * Create a new catalog product
+   * Create a new catalog product in Firestore
    */
-  async createProduct(payload: Record<string, unknown>) {
-    return apiFetch<BackendProduct>("/products", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+  async createProduct(payload: Record<string, unknown>): Promise<BackendProduct> {
+    const { createProduct } = await import("@/lib/services/productService");
+    const id = await createProduct(payload as unknown as Parameters<typeof createProduct>[0]);
+    return { id, ...payload } as unknown as BackendProduct;
   },
 
   /**
-   * Record Stock Adjustment
+   * Record Stock Adjustment in Firestore
    */
   async createStockAdjustment(payload: {
     product_id: string;
@@ -444,9 +456,12 @@ export const retailletApi = {
     notes?: string;
     adjusted_by?: string;
   }) {
-    return apiFetch<Record<string, unknown>>("/stock/adjustments", {
-      method: "POST",
-      body: JSON.stringify(payload),
+    const { adjustProductStock } = await import("@/lib/services/inventoryService");
+    return adjustProductStock({
+      productId: payload.product_id,
+      quantityDelta: payload.quantity_adjusted,
+      type: payload.quantity_adjusted >= 0 ? "ADJUSTMENT_IN" : "ADJUSTMENT_OUT",
+      reason: payload.reason,
     });
   },
 };

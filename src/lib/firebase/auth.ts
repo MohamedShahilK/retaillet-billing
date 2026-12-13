@@ -1,0 +1,43 @@
+import {
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  sendPasswordResetEmail,
+  onAuthStateChanged,
+  updateProfile,
+  type User,
+  type Unsubscribe,
+} from "firebase/auth";
+import { getFirebaseAuth } from "./firebase";
+
+export async function signIn(email: string, password: string) {
+  const auth = getFirebaseAuth();
+  return signInWithEmailAndPassword(auth, email, password);
+}
+
+export async function signOut() {
+  const auth = getFirebaseAuth();
+  return firebaseSignOut(auth);
+}
+
+export async function resetPassword(email: string) {
+  const auth = getFirebaseAuth();
+  return sendPasswordResetEmail(auth, email);
+}
+
+export async function updateUserProfile(data: {
+  displayName?: string;
+  photoURL?: string;
+}) {
+  const auth = getFirebaseAuth();
+  if (!auth.currentUser) {
+    throw new Error("No authenticated user");
+  }
+  return updateProfile(auth.currentUser, data);
+}
+
+export function subscribeToAuthChanges(
+  callback: (user: User | null) => void
+): Unsubscribe {
+  const auth = getFirebaseAuth();
+  return onAuthStateChanged(auth, callback);
+}

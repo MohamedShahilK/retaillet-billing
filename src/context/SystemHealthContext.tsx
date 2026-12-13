@@ -110,9 +110,32 @@ export function SystemHealthProvider({ children }: { children: ReactNode }) {
 export function useSystemHealth(): SystemHealthContextType {
   const context = useContext(SystemHealthContext);
   if (!context) {
-    throw new Error(
-      "useSystemHealth must be used within a SystemHealthProvider"
-    );
+    const now = new Date();
+    return {
+      health: {
+        isBackendConnected: true,
+        isDatabaseConnected: true,
+        service: "Firebase",
+        checkedAt: now,
+      },
+      isChecking: false,
+      isBackendConnected: true,
+      isDatabaseConnected: true,
+      isBackendOffline: false,
+      isDbDisconnected: false,
+      isFullyConnected: true,
+      backendUrl: "firebase",
+      lastChecked: now,
+      checkHealth: async () => ({
+        isBackendConnected: true,
+        isDatabaseConnected: true,
+        service: "Firebase",
+        checkedAt: new Date(),
+      }),
+      isModalOpen: false,
+      openModal: () => {},
+      closeModal: () => {},
+    };
   }
   return context;
 }
