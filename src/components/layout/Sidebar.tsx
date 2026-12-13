@@ -130,7 +130,7 @@ export function Sidebar({
       {/* Sidebar Container */}
       <aside
         className={cn(
-          "fixed top-0 bottom-0 left-0 z-50 flex flex-col bg-white border-r border-slate-200/90 transition-all duration-300 ease-in-out",
+          "fixed top-0 bottom-0 left-0 z-50 flex flex-col bg-slate-950 text-slate-300 border-r border-slate-800/80 transition-all duration-300 ease-in-out",
           // On desktop (lg+), use sticky in-flow positioning so it naturally occupies layout space without covering page content
           "lg:sticky lg:inset-auto lg:top-0 lg:h-screen lg:shrink-0 lg:z-30 lg:translate-x-0",
           // Desktop collapse widths
@@ -142,13 +142,13 @@ export function Sidebar({
         )}
       >
         {/* Brand Header */}
-        <div className="flex items-center justify-between h-16 px-4 border-b border-slate-100">
+        <div className="flex items-center justify-between h-16 px-4 border-b border-slate-800/80">
           <Link href="/" className="flex items-center gap-2.5 overflow-hidden group">
-            <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-orange-500 text-white shadow-sm shadow-orange-500/30 group-hover:bg-orange-600 transition-colors shrink-0">
+            <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 to-violet-500 text-white shadow-md shadow-indigo-500/30 group-hover:scale-105 transition-transform shrink-0">
               <ShoppingBag className="w-5 h-5" />
             </div>
             {(!isCollapsed || isOpenMobile) && (
-              <span className="font-bold text-xl tracking-tight text-slate-900">
+              <span className="font-bold text-xl tracking-tight text-white">
                 Retaillet
               </span>
             )}
@@ -157,7 +157,7 @@ export function Sidebar({
           {/* Close button on mobile */}
           <button
             onClick={onCloseMobile}
-            className="p-1 text-slate-400 hover:text-slate-600 lg:hidden rounded-lg hover:bg-slate-100"
+            className="p-1 text-slate-400 hover:text-white lg:hidden rounded-lg hover:bg-slate-800"
             aria-label="Close sidebar"
           >
             <X className="w-5 h-5" />
@@ -165,12 +165,12 @@ export function Sidebar({
         </div>
 
         {/* Scrollable Navigation List */}
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6 text-sm scrollbar-thin scrollbar-thumb-slate-200">
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6 text-sm">
           {navGroups.map((group) => (
             <div key={group.groupTitle} className="space-y-1">
               {/* Group Title */}
               {(!isCollapsed || isOpenMobile) && (
-                <div className="px-3 pb-1 text-xs font-semibold tracking-wider text-slate-400 uppercase">
+                <div className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                   {group.groupTitle}
                 </div>
               )}
@@ -237,16 +237,16 @@ export function Sidebar({
                         "flex items-center gap-3 px-3 py-2 rounded-xl font-medium transition-all duration-150 group",
                         isCollapsed && !isOpenMobile ? "justify-center px-0" : "",
                         isActive
-                          ? "bg-orange-50 text-orange-600 font-semibold shadow-xs"
-                          : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                          ? "bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 font-semibold shadow-xs"
+                          : "text-slate-400 hover:text-white hover:bg-slate-900"
                       )}
                       title={isCollapsed ? item.label : undefined}
                     >
                       {renderIcon(
                         item.iconName,
                         isActive
-                          ? "text-orange-600"
-                          : "text-slate-400 group-hover:text-slate-600"
+                          ? "text-indigo-400"
+                          : "text-slate-500 group-hover:text-slate-200"
                       )}
                       {(!isCollapsed || isOpenMobile) && (
                         <span className="truncate">{item.label}</span>
@@ -259,15 +259,15 @@ export function Sidebar({
           ))}
         </div>
 
-        {/* Footer info / quick user tier */}
+        {/* Footer info */}
         {(!isCollapsed || isOpenMobile) && (
-          <div className="p-3 m-3 bg-slate-50 rounded-xl border border-slate-200/70 text-xs text-slate-500 flex items-center justify-between">
+          <div className="p-3 m-3 bg-slate-900/90 rounded-xl border border-slate-800 text-xs text-slate-400 flex items-center justify-between">
             <div>
-              <div className="font-semibold text-slate-700">Retaillet Pro</div>
-              <div className="text-[11px] text-slate-400">Multi-Store Active</div>
+              <div className="font-semibold text-slate-200">Retaillet Cloud</div>
+              <div className="text-[11px] text-slate-500">Firebase Sync</div>
             </div>
-            <span className="px-1.5 py-0.5 text-[10px] font-bold bg-orange-100 text-orange-700 rounded-md">
-              v1.0
+            <span className="px-1.5 py-0.5 text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-md">
+              v2.0
             </span>
           </div>
         )}

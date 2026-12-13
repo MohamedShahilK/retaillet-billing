@@ -82,7 +82,7 @@ export default function ProductsManagementPage() {
 
   // --- 3. Backend Synchronization State ---
   const [isLoading, setIsLoading] = useState(false);
-  const [isLiveApi, setIsLiveApi] = useState(false);
+  const [isLiveApi, setIsLiveApi] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // --- 4. Filtering & Sorting State ---
@@ -547,22 +547,11 @@ export default function ProductsManagementPage() {
 
               <div className="flex items-center gap-3">
                 <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
-                  <div className="p-2 bg-orange-500 text-white rounded-xl shadow-xs">
+                  <div className="p-2 bg-indigo-600 text-white rounded-xl shadow-xs">
                     <Box className="w-6 h-6" />
                   </div>
                   Product Catalog
                 </h1>
-
-                {isLiveApi ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    FastAPI Synced
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                    Offline Local Master
-                  </span>
-                )}
               </div>
             </div>
 

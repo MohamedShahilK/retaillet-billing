@@ -260,18 +260,21 @@ export const retailletApi = {
   /**
    * Fetch Consolidated Executive KPIs from Firestore
    */
-  async getDashboardKPIs(_storeId?: string): Promise<BackendDashboardKPIs> {
+  async getDashboardKPIs(_storeId?: string) {
     const { getDashboardSummary } = await import("@/lib/services/reportService");
     const summary = await getDashboardSummary();
     return {
-      total_sales: summary.totalSales,
-      total_purchase: summary.totalPurchases,
-      sales_return: 0,
-      purchase_return: 0,
-      net_sales: summary.totalSales,
-      net_purchase: summary.totalPurchases,
-      gross_profit: summary.grossProfit,
-      invoice_due: summary.outstandingCustomerDues,
+      isLive: true,
+      data: {
+        total_sales: summary.totalSales,
+        total_purchase: summary.totalPurchases,
+        sales_return: 0,
+        purchase_return: 0,
+        net_sales: summary.totalSales,
+        net_purchase: summary.totalPurchases,
+        gross_profit: summary.grossProfit,
+        invoice_due: summary.outstandingCustomerDues,
+      } as BackendDashboardKPIs,
     };
   },
 
@@ -281,48 +284,57 @@ export const retailletApi = {
   async getSalesPurchaseAnalytics(
     period: string = "year",
     _storeId?: string
-  ): Promise<BackendSalesPurchaseResponse> {
+  ) {
     const { getSales } = await import("@/lib/services/salesService");
     const { getPurchases } = await import("@/lib/services/purchaseService");
     const [sales, purchases] = await Promise.all([getSales(), getPurchases()]);
     const totalSales = sales.reduce((s, x) => s + (x.grandTotal || 0), 0);
     const totalPurchases = purchases.reduce((s, x) => s + (x.grandTotal || 0), 0);
     return {
-      period,
-      data: [
-        { label: "Current", sales: totalSales, purchase: totalPurchases },
-      ],
+      isLive: true,
+      data: {
+        period,
+        data: [
+          { label: "Current", sales: totalSales, purchase: totalPurchases },
+        ],
+      } as BackendSalesPurchaseResponse,
     };
   },
 
   /**
    * Fetch System Overall Information from Firestore
    */
-  async getOverallInfo(_storeId?: string): Promise<BackendOverallInfo> {
+  async getOverallInfo(_storeId?: string) {
     const { getDashboardSummary } = await import("@/lib/services/reportService");
     const { getSales } = await import("@/lib/services/salesService");
     const [summary, sales] = await Promise.all([getDashboardSummary(), getSales()]);
     return {
-      total_products: summary.totalProducts,
-      total_customers: summary.totalCustomers,
-      total_suppliers: summary.totalSuppliers,
-      total_invoices: sales.length,
-      low_stock_count: summary.lowStockCount,
+      isLive: true,
+      data: {
+        total_products: summary.totalProducts,
+        total_customers: summary.totalCustomers,
+        total_suppliers: summary.totalSuppliers,
+        total_invoices: sales.length,
+        low_stock_count: summary.lowStockCount,
+      } as BackendOverallInfo,
     };
   },
 
   /**
    * Fetch Customer Overview Analytics from Firestore
    */
-  async getCustomerOverview(_storeId?: string): Promise<BackendCustomerOverview> {
+  async getCustomerOverview(_storeId?: string) {
     const { getCustomers } = await import("@/lib/services/customerService");
     const customers = await getCustomers();
     return {
-      total_customers: customers.length,
-      segments: [
-        { label: "Active", count: customers.length, percentage: 100 },
-      ],
-    } as unknown as BackendCustomerOverview;
+      isLive: true,
+      data: {
+        total_customers: customers.length,
+        segments: [
+          { label: "Active", count: customers.length, percentage: 100 },
+        ],
+      } as unknown as BackendCustomerOverview,
+    };
   },
 
   /**
@@ -333,27 +345,33 @@ export const retailletApi = {
     categoryId?: string;
     skip?: number;
     limit?: number;
-  }): Promise<BackendProduct[]> {
+  }) {
     const { getProducts, searchProducts } = await import("@/lib/services/productService");
     const items = params?.search
       ? await searchProducts(params.search)
       : await getProducts();
-    return items as unknown as BackendProduct[];
+    return {
+      isLive: true,
+      data: items as unknown as BackendProduct[],
+    };
   },
 
   /**
    * Fetch Low-Stock Products from Firestore
    */
-  async getLowStockProducts(_storeId?: string): Promise<BackendProduct[]> {
+  async getLowStockProducts(_storeId?: string) {
     const { getLowStockProducts } = await import("@/lib/services/productService");
     const items = await getLowStockProducts();
-    return items as unknown as BackendProduct[];
+    return {
+      isLive: true,
+      data: items as unknown as BackendProduct[],
+    };
   },
 
   /**
    * Execute POS Checkout Transaction in Firestore
    */
-  async checkout(payload: CheckoutRequestPayload): Promise<CheckoutResponse> {
+  async checkout(payload: CheckoutRequestPayload) {
     const { createSale } = await import("@/lib/services/salesService");
     const sale = await createSale({
       customerId: payload.customer_id || null,
@@ -373,7 +391,11 @@ export const retailletApi = {
       amountPaid: Number(payload.amount_paid ?? 0),
       notes: payload.notes,
     });
-    return sale as unknown as CheckoutResponse;
+    return {
+      isLive: true,
+      data: sale as unknown as CheckoutResponse,
+      error: undefined as string | undefined,
+    };
   },
 
   /**
@@ -385,16 +407,19 @@ export const retailletApi = {
     const filtered = search
       ? list.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()))
       : list;
-    return filtered.map((c) => ({
-      id: c.id,
-      name: c.name,
-      email: c.email,
-      phone: c.phone,
-      address: c.address,
-      tax_id: c.gstin,
-      current_balance: c.outstandingBalance,
-      is_active: !c.isArchived,
-    }));
+    return {
+      isLive: true,
+      data: filtered.map((c) => ({
+        id: c.id,
+        name: c.name,
+        email: c.email,
+        phone: c.phone,
+        address: c.address,
+        tax_id: c.gstin,
+        current_balance: c.outstandingBalance,
+        is_active: !c.isArchived,
+      })),
+    };
   },
 
   /**
@@ -421,10 +446,13 @@ export const retailletApi = {
     payment_status?: string;
     invoice_type?: string;
     customer_id?: string;
-  }): Promise<CheckoutResponse[]> {
+  }) {
     const { getSales } = await import("@/lib/services/salesService");
     const sales = await getSales();
-    return sales as unknown as CheckoutResponse[];
+    return {
+      isLive: true,
+      data: sales as unknown as CheckoutResponse[],
+    };
   },
 
   /**

@@ -2,10 +2,10 @@
 
 @layer base {
   :root {
-    --primary: #f97316;
-    --primary-dark: #ea580c;
-    --navy: #1e293b;
-    --emerald: #0d9488;
+    --primary: #4f46e5;
+    --primary-dark: #4338ca;
+    --navy: #09090b;
+    --emerald: #10b981;
     --blue: #2563eb;
     --background: #f8fafc;
     --foreground: #0f172a;
@@ -24,19 +24,23 @@
   }
 
   html.dark {
-    --background: #0f172a;
+    --background: #09090b;
     --foreground: #f8fafc;
     color-scheme: dark;
   }
 
   html.dark body {
-    background-color: #0f172a;
+    background-color: #09090b;
     color: #f8fafc;
   }
 
-  html.dark .bg-white,
+  html.dark .bg-white {
+    background-color: #18181b !important;
+    color: #f8fafc;
+  }
+
   html.dark .bg-slate-50 {
-    background-color: #1e293b !important;
+    background-color: #09090b !important;
     color: #f8fafc;
   }
 

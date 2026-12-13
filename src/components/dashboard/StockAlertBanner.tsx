@@ -32,28 +32,29 @@ export function StockAlertBanner({ alert, onAddStock }: StockAlertBannerProps) {
   if (!isVisible) return null;
 
   return (
-    <div className="flex items-center justify-between px-4 py-3 bg-[#FFF5F1] border border-[#FED7C2] rounded-xl text-xs md:text-sm text-slate-700 animate-in fade-in duration-200">
-      <div className="flex items-center gap-2.5">
-        <AlertCircle className="w-4 h-4 text-orange-500 shrink-0" />
+    <div className="flex items-center justify-between px-4 py-3 bg-amber-50/90 border border-amber-200/80 rounded-2xl text-xs md:text-sm text-slate-700 shadow-2xs">
+      <div className="flex items-center gap-3">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 shrink-0">
+          <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
+          Low Stock
+        </span>
         <p className="leading-tight">
-          Your Product{" "}
           <strong className="font-semibold text-slate-900">
             {alert.productName}
           </strong>{" "}
-          is running Low, already below {alert.threshold} Pcs.,{" "}
+          is below {alert.threshold} pcs.{" "}
           <button
             onClick={() => onAddStock && onAddStock(alert.id)}
-            className="font-semibold text-orange-600 hover:text-orange-700 underline underline-offset-2 transition-colors cursor-pointer"
+            className="font-semibold text-indigo-600 hover:text-indigo-700 underline underline-offset-2 transition-colors ml-1"
           >
-            Add Stock
+            Restock now →
           </button>
         </p>
       </div>
 
-      {/* Dismiss Button */}
       <button
         onClick={() => setIsVisible(false)}
-        className="p-1 text-slate-400 hover:text-slate-600 rounded-md hover:bg-orange-100/50 transition-colors shrink-0 ml-2"
+        className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-amber-100/60 transition-colors shrink-0 ml-2"
         aria-label="Dismiss stock alert"
       >
         <X className="w-4 h-4" />

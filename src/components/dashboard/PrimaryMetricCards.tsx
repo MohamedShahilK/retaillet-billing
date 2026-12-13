@@ -50,40 +50,48 @@ export function PrimaryMetricCards({ cards }: PrimaryMetricCardsProps) {
         return (
           <div
             key={card.id}
-            className={cn(
-              "relative p-5 rounded-2xl text-white shadow-sm transition-transform duration-200 hover:-translate-y-0.5",
-              card.bgColor
-            )}
+            className="relative p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 overflow-hidden"
           >
+            <div
+              className={cn(
+                "absolute top-0 inset-x-0 h-1",
+                card.id === "total-sales" && "bg-gradient-to-r from-indigo-500 to-violet-500",
+                card.id === "total-sales-return" && "bg-gradient-to-r from-rose-500 to-orange-500",
+                card.id === "total-purchase" && "bg-gradient-to-r from-emerald-500 to-teal-500",
+                card.id === "total-purchase-return" && "bg-gradient-to-r from-blue-500 to-cyan-500"
+              )}
+            />
             <div className="flex items-center gap-3.5">
-              {/* White Icon Box */}
-              <div className="flex items-center justify-center w-11 h-11 bg-white rounded-xl shadow-xs shrink-0">
-                <IconComponent
-                  className={cn(
-                    "w-5 h-5",
-                    card.id === "total-sales" && "text-orange-500",
-                    card.id === "total-sales-return" && "text-slate-900",
-                    card.id === "total-purchase" && "text-emerald-600",
-                    card.id === "total-purchase-return" && "text-blue-600"
-                  )}
-                />
+              {/* Tinted Icon Box */}
+              <div
+                className={cn(
+                  "flex items-center justify-center w-11 h-11 rounded-xl shrink-0",
+                  card.id === "total-sales" && "bg-indigo-50 text-indigo-600",
+                  card.id === "total-sales-return" && "bg-rose-50 text-rose-600",
+                  card.id === "total-purchase" && "bg-emerald-50 text-emerald-600",
+                  card.id === "total-purchase-return" && "bg-blue-50 text-blue-600"
+                )}
+              >
+                <IconComponent className="w-5 h-5" />
               </div>
 
               {/* Title & Amount */}
               <div className="flex-1 min-w-0">
-                <span className="text-xs font-medium text-white/80 block truncate">
+                <span className="text-xs font-medium text-slate-500 block truncate">
                   {card.title}
                 </span>
                 <div className="flex items-center justify-between gap-2 mt-0.5">
-                  <h3 className="text-xl md:text-2xl font-bold tracking-tight truncate">
+                  <h3 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 truncate">
                     {card.value}
                   </h3>
 
                   {/* Trend Pill */}
                   <span
                     className={cn(
-                      "inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[11px] font-semibold rounded-md shrink-0",
-                      card.accentColor
+                      "inline-flex items-center gap-0.5 px-2 py-0.5 text-[11px] font-semibold rounded-full shrink-0",
+                      isUp
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-rose-50 text-rose-700"
                     )}
                   >
                     {isUp ? (

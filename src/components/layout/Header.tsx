@@ -69,12 +69,12 @@ export function Header({
     .slice(0, 2);
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 md:px-6 bg-white border-b border-slate-200/80 shadow-xs">
+    <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 md:px-6 bg-white/85 backdrop-blur-md border-b border-slate-200/70">
       {/* Left Segment: Toggle + Global Search */}
       <div className="flex items-center gap-3 md:gap-4">
         <button
           onClick={onOpenMobile}
-          className="p-2 text-slate-500 rounded-lg hover:bg-slate-100 lg:hidden focus:outline-none focus:ring-2 focus:ring-orange-500"
+          className="p-2 text-slate-500 rounded-lg hover:bg-slate-100 lg:hidden focus:outline-none focus:ring-2 focus:ring-indigo-500"
           aria-label="Open navigation menu"
         >
           <Menu className="w-5 h-5" />
@@ -82,7 +82,7 @@ export function Header({
 
         <button
           onClick={onToggleCollapse}
-          className="hidden p-2 text-orange-500 bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors lg:flex items-center justify-center focus:outline-none"
+          className="hidden p-2 text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors lg:flex items-center justify-center focus:outline-none"
           title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-label="Toggle sidebar collapse"
         >
@@ -113,7 +113,7 @@ export function Header({
         {onAddNew && (
           <button
             onClick={onAddNew}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-orange-500 hover:bg-orange-600 active:scale-95 rounded-xl shadow-xs shadow-orange-500/20 transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-95 rounded-xl shadow-xs shadow-indigo-600/25 transition-all"
           >
             <Plus className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Add New</span>
@@ -122,7 +122,7 @@ export function Header({
 
         <button
           onClick={onOpenPos}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#1E293B] hover:bg-[#0F172A] active:scale-95 rounded-xl shadow-xs transition-all"
+          className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 active:scale-95 rounded-xl shadow-xs transition-all"
         >
           <MonitorCheck className="w-3.5 h-3.5 text-emerald-400" />
           <span>POS</span>
@@ -149,7 +149,7 @@ export function Header({
             className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-xl hover:bg-slate-100 transition-colors"
           >
             <div className="relative">
-              <div className="flex items-center justify-center w-8 h-8 rounded-full bg-linear-to-tr from-orange-400 to-amber-500 text-white font-bold text-xs ring-2 ring-slate-100 shadow-xs">
+              <div className="flex items-center justify-center w-8 h-8 rounded-full bg-linear-to-tr from-indigo-500 to-violet-600 text-white font-bold text-xs ring-2 ring-slate-100 shadow-xs">
                 {initials}
               </div>
               <span className="absolute bottom-0 right-0 w-2 h-2 bg-emerald-500 border-2 border-white rounded-full" />

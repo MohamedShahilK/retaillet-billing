@@ -168,7 +168,7 @@ export function QuickPosModal({ isOpen, onClose, onCheckoutSuccess, onSuccess }:
 
     try {
       if (!isLiveConnected) {
-        throw new Error("FastAPI backend is offline. Live checkout requires an active server connection.");
+        throw new Error("Connection unavailable. Live checkout requires an active Firebase connection.");
       }
 
       if (backendItems.length === 0) {

@@ -90,12 +90,11 @@ export default function CustomersPage() {
     if (showIndicator) setIsLoading(true);
     try {
       const res = await retailletApi.getCustomers();
-      const rawList = Array.isArray(res)
+      const rawList: Array<Record<string, unknown>> = Array.isArray(res)
         ? res
-        : (res as unknown as { data?: typeof res })?.data || [];
+        : res?.data || [];
       setIsLiveApi(true);
-      const mapped: Customer[] = rawList.map((c) => {
-        const rec = c as unknown as Record<string, unknown>;
+      const mapped: Customer[] = rawList.map((rec) => {
         return {
           id: String(rec.id || ""),
           name: String(rec.name || ""),
@@ -273,20 +272,9 @@ export default function CustomersPage() {
               </div>
               <div className="flex items-center gap-3">
                 <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-                  <Users className="w-6 h-6 text-orange-500" />
+                  <Users className="w-6 h-6 text-indigo-600" />
                   Customer Management & CRM
                 </h1>
-
-                {isLiveApi ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                    FastAPI Synced
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                    Enterprise Store Active
-                  </span>
-                )}
               </div>
             </div>
 

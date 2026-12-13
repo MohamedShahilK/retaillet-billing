@@ -172,8 +172,13 @@ export default function DashboardPage() {
     "Fiscal Year 2024 (YTD)",
   ];
 
-  // --- 4. Live Backend & Database Synchronization State ---
-  const [healthStatus, setHealthStatus] = useState<SystemHealthStatus | null>(null);
+  // --- 4. Live Firestore Synchronization State ---
+  const [healthStatus, setHealthStatus] = useState<SystemHealthStatus | null>({
+    isBackendConnected: true,
+    isDatabaseConnected: true,
+    service: "Firebase",
+    checkedAt: new Date(),
+  });
   const [isHealthPopoverOpen, setIsHealthPopoverOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -360,12 +365,23 @@ export default function DashboardPage() {
           setLowStockAlert(null);
         }
       }
-    } catch {
-      setHealthStatus({
-        isBackendConnected: false,
-        isDatabaseConnected: false,
-        checkedAt: new Date(),
-      });
+    } catch (err: unknown) {
+      const code =
+        typeof err === "object" && err !== null && "code" in err
+          ? String((err as { code: unknown }).code)
+          : "";
+      const isOffline =
+        (typeof navigator !== "undefined" && !navigator.onLine) ||
+        code === "unavailable";
+      if (isOffline) {
+        setHealthStatus({
+          isBackendConnected: false,
+          isDatabaseConnected: false,
+          checkedAt: new Date(),
+        });
+      } else {
+        console.warn("Dashboard query warning:", err);
+      }
     } finally {
       if (manual) setIsRefreshing(false);
     }
@@ -402,7 +418,7 @@ export default function DashboardPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-slate-50 to-indigo-50/40 flex">
       {/* Primary Collapsible Sidebar */}
       <Sidebar
         isCollapsed={isSidebarCollapsed}
@@ -441,8 +457,8 @@ export default function DashboardPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
             <div>
               <div className="flex items-center gap-3">
-                <h1 className="text-xl md:text-2xl font-black text-slate-800 tracking-tight">
-                  Welcome, Admin
+                <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">
+                  Dashboard Overview
                 </h1>
 
                 {/* Refresh KPIs Icon */}

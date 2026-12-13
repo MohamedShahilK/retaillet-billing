@@ -20,10 +20,10 @@ export interface ThemeSettings {
 
 export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
   mode: "light",
-  accentColor: "#f97316",
+  accentColor: "#4f46e5",
   fontScale: "default",
   borderRadius: "rounded",
-  sidebarStyle: "light",
+  sidebarStyle: "dark",
 };
 
 export interface UserDoc {

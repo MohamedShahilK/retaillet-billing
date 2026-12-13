@@ -49,7 +49,7 @@ export function SecondaryMetricCards({ cards }: SecondaryMetricCardsProps) {
         return (
           <div
             key={card.id}
-            className="p-5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs hover:shadow-sm transition-all duration-200 flex flex-col justify-between"
+            className="p-5 bg-white border border-slate-200/80 rounded-2xl shadow-sm hover:shadow-md hover:border-indigo-200/80 transition-all duration-200 flex flex-col justify-between"
           >
             {/* Top row: Value & Category Icon */}
             <div className="flex items-start justify-between gap-3">

@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* Core configuration */
+  serverExternalPackages: ["firebase", "@firebase/firestore", "@firebase/auth", "@firebase/storage"],
   allowedDevOrigins: [
     "localhost",
     "127.0.0.1",

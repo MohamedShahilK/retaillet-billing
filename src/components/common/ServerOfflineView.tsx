@@ -121,7 +121,7 @@ export function ServerOfflineView({
             </>
           ) : (
             <>
-              The server is active, but the PostgreSQL database connection is
+              Unable to reach Cloud Firestore. Check your internet connection and try again.
               currently waiting. No records have been deleted or modified.
             </>
           )}
