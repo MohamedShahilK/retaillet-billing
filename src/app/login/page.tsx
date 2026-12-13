@@ -28,6 +28,7 @@ import {
   Pencil,
   Check,
   X,
+  Loader2,
 } from "lucide-react";
 
 type AuthMode = "login" | "signup" | "reset";
@@ -353,8 +354,9 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting || !isConfigured}
-              className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold rounded-xl text-sm transition-all flex items-center justify-center gap-2 shadow-sm shadow-indigo-600/20"
+              className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold rounded-xl text-sm transition-all flex items-center justify-center gap-2 shadow-sm shadow-indigo-600/20"
             >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>
                 {submitting
                   ? "Please wait..."

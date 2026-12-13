@@ -29,6 +29,33 @@ export function getCurrentUserId(): string | null {
   }
 }
 
+type MutationListener = (isMutating: boolean) => void;
+const mutationListeners = new Set<MutationListener>();
+let activeMutations = 0;
+
+export function subscribeToMutations(listener: MutationListener): () => void {
+  mutationListeners.add(listener);
+  listener(activeMutations > 0);
+  return () => {
+    mutationListeners.delete(listener);
+  };
+}
+
+async function trackMutation<T>(fn: () => Promise<T>): Promise<T> {
+  activeMutations += 1;
+  if (activeMutations === 1) {
+    mutationListeners.forEach((l) => l(true));
+  }
+  try {
+    return await fn();
+  } finally {
+    activeMutations = Math.max(0, activeMutations - 1);
+    if (activeMutations === 0) {
+      mutationListeners.forEach((l) => l(false));
+    }
+  }
+}
+
 export const COLLECTIONS = {
   USERS: "users",
   BUSINESS_SETTINGS: "businessSettings",
@@ -77,15 +104,17 @@ export async function createDocument<T extends DocumentData>(
   collectionName: string,
   data: T
 ): Promise<string> {
-  const uid = getCurrentUserId();
-  const ref = await addDoc(getCollectionRef(collectionName), {
-    ...data,
-    createdBy: uid,
-    updatedBy: uid,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+  return trackMutation(async () => {
+    const uid = getCurrentUserId();
+    const ref = await addDoc(getCollectionRef(collectionName), {
+      ...data,
+      createdBy: uid,
+      updatedBy: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return ref.id;
   });
-  return ref.id;
 }
 
 export async function setDocument<T extends DocumentData>(
@@ -94,16 +123,18 @@ export async function setDocument<T extends DocumentData>(
   data: T,
   merge = true
 ): Promise<void> {
-  const uid = getCurrentUserId();
-  await setDoc(
-    getDocRef(collectionName, id),
-    {
-      ...data,
-      updatedBy: uid,
-      updatedAt: serverTimestamp(),
-    },
-    { merge }
-  );
+  return trackMutation(async () => {
+    const uid = getCurrentUserId();
+    await setDoc(
+      getDocRef(collectionName, id),
+      {
+        ...data,
+        updatedBy: uid,
+        updatedAt: serverTimestamp(),
+      },
+      { merge }
+    );
+  });
 }
 
 export async function updateDocument<T extends DocumentData>(
@@ -111,11 +142,13 @@ export async function updateDocument<T extends DocumentData>(
   id: string,
   data: Partial<T>
 ): Promise<void> {
-  const uid = getCurrentUserId();
-  await updateDoc(getDocRef(collectionName, id), {
-    ...data,
-    updatedBy: uid,
-    updatedAt: serverTimestamp(),
+  return trackMutation(async () => {
+    const uid = getCurrentUserId();
+    await updateDoc(getDocRef(collectionName, id), {
+      ...data,
+      updatedBy: uid,
+      updatedAt: serverTimestamp(),
+    });
   });
 }
 
@@ -123,13 +156,15 @@ export async function deleteDocument(
   collectionName: string,
   id: string
 ): Promise<void> {
-  await deleteDoc(getDocRef(collectionName, id));
+  return trackMutation(async () => {
+    await deleteDoc(getDocRef(collectionName, id));
+  });
 }
 
 export async function executeTransaction<T>(
   updateFunction: (transaction: Transaction) => Promise<T>
 ): Promise<T> {
-  return runTransaction(getFirebaseDb(), updateFunction);
+  return trackMutation(() => runTransaction(getFirebaseDb(), updateFunction));
 }
 
 export function createBatch(): WriteBatch {

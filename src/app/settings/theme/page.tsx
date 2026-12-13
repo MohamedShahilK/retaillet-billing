@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Save,
   Sparkles,
+  Loader2,
 } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -142,9 +143,13 @@ export default function ThemeSettingsPage() {
             onClick={handleSave}
             disabled={saving}
             style={{ backgroundColor: theme.accentColor }}
-            className="px-4 py-2 text-xs font-semibold text-white rounded-xl shadow-sm hover:opacity-90 disabled:opacity-50 flex items-center gap-1.5"
+            className="px-4 py-2 text-xs font-semibold text-white rounded-xl shadow-sm hover:opacity-90 disabled:opacity-60 flex items-center gap-1.5"
           >
-            <Save className="w-3.5 h-3.5" />
+            {saving ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Save className="w-3.5 h-3.5" />
+            )}
             <span>{saving ? "Saving..." : "Save Preferences"}</span>
           </button>
         </div>

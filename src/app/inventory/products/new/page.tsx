@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   AlertCircle,
   TrendingUp,
+  Loader2,
 } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -574,9 +575,13 @@ export default function NewProductPage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold rounded-2xl text-sm shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 transition-all"
+                className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold rounded-2xl text-sm shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 transition-all"
               >
-                <Save className="w-4 h-4" />
+                {saving ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4" />
+                )}
                 <span>{saving ? "Saving to Firestore..." : "Save Product"}</span>
               </button>
             </div>
