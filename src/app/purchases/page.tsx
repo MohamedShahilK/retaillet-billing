@@ -343,7 +343,7 @@ export default function PurchasesPage() {
                       const isMulti = p.mode === "MULTIPLE";
                       const retMap = new Map<string, number>();
                       for (const r of purchaseReturns) {
-                        if (r.returnType === "PURCHASE" && r.referenceId === p.id) {
+                        if (r.returnType === "PURCHASE_RETURN" && r.referenceId === p.id) {
                           for (const it of r.items || []) {
                             retMap.set(it.productId, (retMap.get(it.productId) || 0) + (it.quantity || 0));
                           }
