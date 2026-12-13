@@ -412,7 +412,7 @@ export default function SuppliersPage() {
                     Supplier & Procurement Management
                   </h1>
                   <p className="text-xs text-slate-500">
-                    Wholesale distributor accounts, statutory GSTIN verification, and accounts payable ledger
+                    Supplier accounts, statutory GSTIN verification, and accounts payable ledger
                   </p>
                 </div>
               </div>

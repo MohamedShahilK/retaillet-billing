@@ -12,9 +12,9 @@
 
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ShoppingBag,
@@ -38,10 +38,14 @@ import { OrderType, PaymentMethod, CustomerInfo, CatalogProduct } from "@/types/
 import { ServerOfflineView } from "@/components/common/ServerOfflineView";
 import { useSystemHealth } from "@/context/SystemHealthContext";
 import { retailletApi } from "@/lib/api";
+import { createOrder, getOrderById, updateOrder } from "@/lib/services/orderService";
 import { formatCurrency, cn } from "@/lib/utils";
 
-export default function NewOrderPage() {
+function OrderFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("id");
+  const isEditMode = Boolean(editId);
   const { isFullyConnected } = useSystemHealth();
 
   // --- Layout State ---
@@ -83,23 +87,51 @@ export default function NewOrderPage() {
         }
 
         if (prodRes.data && prodRes.data.length > 0) {
-          const mappedProds: CatalogProduct[] = prodRes.data.map((p) => ({
-            id: p.id,
-            name: p.name,
-            sku: p.sku,
-            category: p.category?.name || "General",
-            unitPrice: Number(p.selling_price) || 0,
-            availableStock: Number(p.current_stock) || 0,
-            taxRate: Number(p.tax_rate) || 18,
-          }));
+          const mappedProds: CatalogProduct[] = prodRes.data.map((p) => {
+            const raw = p as unknown as Record<string, unknown>;
+            return {
+              id: p.id,
+              name: p.name,
+              sku: p.sku || "",
+              category: p.category?.name || "General",
+              unitPrice: Number(raw.sellingPrice ?? p.selling_price) || 0,
+              availableStock: Number(raw.currentStock ?? raw.stockQuantity ?? p.current_stock) || 0,
+              taxRate: Number(raw.taxRate ?? p.tax_rate) || 0,
+            };
+          });
           setCatalogProducts(mappedProds);
+        }
+
+        if (editId) {
+          const existing = await getOrderById(editId);
+          if (existing) {
+            setCustomName(existing.customerName || "");
+            if (existing.customerId) {
+              setSelectedCustomerId(existing.customerId);
+              setIsNewCustomer(false);
+            }
+            setNotes(existing.notes || "");
+            setLineItems(
+              (existing.items || []).map((it) => ({
+                productId: it.productId,
+                name: it.productName,
+                sku: it.sku || "",
+                category: "General",
+                unitPrice: it.unitPrice,
+                availableStock: 999,
+                quantity: it.quantity,
+                taxRate: it.gstRate,
+                discount: it.discountAmount || 0,
+              }))
+            );
+          }
         }
       } catch {
         // Handle offline cleanly
       }
     }
     loadData();
-  }, []);
+  }, [editId]);
 
   // --- Order Metadata ---
   const [orderType, setOrderType] = useState<OrderType>("advance_booking");
@@ -111,28 +143,28 @@ export default function NewOrderPage() {
   const [shippingMethod, setShippingMethod] = useState<
     "standard_delivery" | "express_courier" | "store_pickup" | "freight_cargo"
   >("standard_delivery");
-  const [shippingAddress, setShippingAddress] = useState("742 Evergreen Terrace, Springfield, IL 62704");
-  const [shippingFee, setShippingFee] = useState<number>(15.0);
+  const [shippingAddress, setShippingAddress] = useState("");
+  const [shippingFee, setShippingFee] = useState<number>(0);
 
   // --- Line Items State ---
   const [productSearch, setProductSearch] = useState("");
-  const [lineItems, setLineItems] = useState([
-    {
-      productId: "prod-7",
-      name: "Ergonomic Lumbar Office Chair",
-      sku: "FURN-CHAIR-ERGO",
-      category: "Office & Furniture",
-      unitPrice: 289.0,
-      availableStock: 14,
-      quantity: 2,
-      taxRate: 0.07,
-      discount: 0,
-    },
-  ]);
+  const [lineItems, setLineItems] = useState<
+    Array<{
+      productId: string;
+      name: string;
+      sku: string;
+      category: string;
+      unitPrice: number;
+      availableStock: number;
+      quantity: number;
+      taxRate: number;
+      discount: number;
+    }>
+  >([]);
 
   // --- Payment & Deposit ---
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("credit_card");
-  const [depositAmount, setDepositAmount] = useState<number>(150.0);
+  const [depositAmount, setDepositAmount] = useState<number>(0);
   const [notes, setNotes] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -185,16 +217,56 @@ export default function NewOrderPage() {
     setProductSearch("");
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage(null);
     if (lineItems.length === 0) {
       setErrorMessage("Please add at least one line item.");
       return;
     }
-    setIsSubmitted(true);
-    setTimeout(() => {
-      router.push("/sales");
-    }, 1500);
+
+    const selectedCust = customers.find((c) => c.id === selectedCustomerId);
+    const customerName = isNewCustomer
+      ? customName.trim() || "Walk-in Customer"
+      : selectedCust?.name || "Walk-in Customer";
+
+    const itemsPayload = lineItems.map((i) => ({
+      productId: i.productId,
+      productName: i.name,
+      sku: i.sku,
+      quantity: i.quantity,
+      unitPrice: i.unitPrice,
+      gstRate: i.taxRate,
+      discountAmount: i.discount,
+    }));
+
+    try {
+      if (editId) {
+        await updateOrder(editId, {
+          customerId: isNewCustomer ? null : selectedCustomerId || null,
+          customerName,
+          items: itemsPayload,
+          totalAmount: totals.totalAmount,
+          notes,
+        });
+      } else {
+        await createOrder({
+          customerId: isNewCustomer ? null : selectedCustomerId || null,
+          customerName,
+          items: itemsPayload,
+          totalAmount: totals.totalAmount,
+          notes,
+        });
+      }
+      setIsSubmitted(true);
+      setTimeout(() => {
+        router.push("/sales");
+      }, 900);
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to save order"
+      );
+    }
   };
 
   return (
@@ -235,7 +307,7 @@ export default function NewOrderPage() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-                Create New Order
+                {isEditMode ? "Edit Order" : "Create New Order"}
               </h1>
               <p className="text-xs text-slate-500 mt-0.5">
                 Configure advance bookings, delivery destinations, reserved inventory, and deposits.
@@ -491,5 +563,13 @@ export default function NewOrderPage() {
         onOpenPos={() => setIsPosOpen(true)}
       />
     </div>
+  );
+}
+
+export default function NewOrderPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading order form...</div>}>
+      <OrderFormContent />
+    </Suspense>
   );
 }

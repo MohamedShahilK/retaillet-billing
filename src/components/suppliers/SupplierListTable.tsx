@@ -445,7 +445,9 @@ export function SupplierListTable({
                             {supplier.companyName}
                           </div>
                           <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
-                            <span>{supplier.category || "Wholesale Distributor"}</span>
+                            {supplier.category && (
+                              <span>{supplier.category}</span>
+                            )}
                             <span>&bull;</span>
                             <span>{supplier.address.city}</span>
                           </div>

@@ -151,7 +151,7 @@ export function SupplierProfileDrawer({
                   {supplier.status}
                 </span>
                 <span className="text-xs px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">
-                  {supplier.category || "Wholesale Partner"}
+                  {supplier.category || "Supplier"}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-1 flex items-center gap-2">

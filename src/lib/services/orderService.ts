@@ -1,6 +1,7 @@
 import {
   COLLECTIONS,
   createDocument,
+  deleteDocument,
   getDocument,
   orderBy,
   queryDocuments,
@@ -49,6 +50,17 @@ export async function updateOrderStatus(
   status: OrderStatus
 ): Promise<void> {
   await updateDocument(COLLECTIONS.ORDERS, id, { status });
+}
+
+export async function updateOrder(
+  id: string,
+  data: Partial<Omit<OrderRecord, "id">>
+): Promise<void> {
+  await updateDocument(COLLECTIONS.ORDERS, id, data);
+}
+
+export async function deleteOrder(id: string): Promise<void> {
+  await deleteDocument(COLLECTIONS.ORDERS, id);
 }
 
 export async function convertOrderToSale(params: {
