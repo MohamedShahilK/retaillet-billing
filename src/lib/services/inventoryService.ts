@@ -71,7 +71,7 @@ export async function adjustProductStock(params: {
     }
 
     const data = productSnap.data();
-    const previousStock = Number(data.stockQuantity ?? 0);
+    const previousStock = Number(data.stockQuantity ?? data.currentStock ?? 0);
     const newStock = previousStock + params.quantityDelta;
 
     if (newStock < 0) {
@@ -83,6 +83,7 @@ export async function adjustProductStock(params: {
     const uid = getCurrentUserId();
     tx.update(productRef, {
       stockQuantity: newStock,
+      currentStock: newStock,
       updatedBy: uid,
       updatedAt: serverTimestamp(),
     });

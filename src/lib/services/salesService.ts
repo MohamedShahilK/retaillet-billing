@@ -158,6 +158,7 @@ export async function createSale(input: CreateSaleInput): Promise<SaleRecord> {
   );
 
   return executeTransaction(async (tx) => {
+    const uid = getCurrentUserId();
     const counterSnap = await tx.get(counterRef);
     const currentSeq = counterSnap.exists()
       ? Number(counterSnap.data().seq ?? 0)
@@ -173,7 +174,8 @@ export async function createSale(input: CreateSaleInput): Promise<SaleRecord> {
         if (!productSnap.exists()) {
           throw new Error(`Product ${item.productName} not found`);
         }
-        const prevStock = Number(productSnap.data().stockQuantity ?? 0);
+        const data = productSnap.data();
+        const prevStock = Number(data.stockQuantity ?? data.currentStock ?? 0);
         const newStock = prevStock - item.quantity;
         if (newStock < 0) {
           throw new Error(
@@ -183,6 +185,8 @@ export async function createSale(input: CreateSaleInput): Promise<SaleRecord> {
 
         tx.update(productRef, {
           stockQuantity: newStock,
+          currentStock: newStock,
+          updatedBy: uid,
           updatedAt: serverTimestamp(),
         });
 
@@ -206,7 +210,6 @@ export async function createSale(input: CreateSaleInput): Promise<SaleRecord> {
 
     const balanceDue = Math.max(0, totals.grandTotal - input.amountPaid);
 
-    const uid = getCurrentUserId();
     const saleDoc: Omit<SaleRecord, "id"> & { createdBy: string | null; updatedBy: string | null } = {
       invoiceNumber,
       customerId: input.customerId || null,
@@ -263,10 +266,13 @@ export async function cancelSale(saleId: string): Promise<void> {
       const productRef = getDocRef(COLLECTIONS.PRODUCTS, item.productId);
       const productSnap = await tx.get(productRef);
       if (productSnap.exists()) {
-        const prevStock = Number(productSnap.data().stockQuantity ?? 0);
+        const data = productSnap.data();
+        const prevStock = Number(data.stockQuantity ?? data.currentStock ?? 0);
         const newStock = prevStock + item.quantity;
         tx.update(productRef, {
           stockQuantity: newStock,
+          currentStock: newStock,
+          updatedBy: getCurrentUserId(),
           updatedAt: serverTimestamp(),
         });
 

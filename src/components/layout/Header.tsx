@@ -171,6 +171,14 @@ export function Header({
                 <Truck className="w-3.5 h-3.5 text-blue-500" />
                 <span>New Supplier</span>
               </Link>
+              <Link
+                href="/purchases/new"
+                onClick={() => setIsAddMenuOpen(false)}
+                className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-indigo-600"
+              >
+                <ShoppingBag className="w-3.5 h-3.5 text-indigo-500" />
+                <span>New Purchase</span>
+              </Link>
             </div>
           )}
         </div>

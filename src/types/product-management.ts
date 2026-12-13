@@ -129,6 +129,9 @@ export interface Product {
   currentStock: number;
   /** Product image URL or base64 thumbnail preview */
   imageUrl?: string;
+  /** Associated supplier ID & name */
+  supplierId?: string;
+  supplierName?: string;
   /** Catalog availability status */
   status: ItemStatus;
   /** Optional product description or specs */

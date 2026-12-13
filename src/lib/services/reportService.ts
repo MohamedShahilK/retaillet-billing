@@ -45,7 +45,19 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
   ]);
 
   const completedSales = sales.filter((s) => s.status === "COMPLETED");
-  const totalSales = completedSales.reduce((sum, s) => sum + (s.taxableTotal || 0), 0);
+  const activeUnconvertedOrders = orders.filter(
+    (o) => o.status !== "CANCELLED" && !o.convertedSaleId
+  );
+
+  const salesRevenue = completedSales.reduce(
+    (sum, s) => sum + (s.taxableTotal || 0),
+    0
+  );
+  const ordersRevenue = activeUnconvertedOrders.reduce(
+    (sum, o) => sum + (o.totalAmount || 0),
+    0
+  );
+  const totalSales = salesRevenue + ordersRevenue;
   const gstCollected = completedSales.reduce((sum, s) => sum + (s.gstTotal || 0), 0);
 
   const totalPurchases = purchases.reduce((sum, p) => sum + (p.subtotal || 0), 0);
@@ -53,13 +65,21 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 
   const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
 
-  // COGS approximation using product costPrice * quantity sold
+  // COGS approximation using product costPrice/purchasePrice * quantity sold
   const productCostMap = new Map(
-    products.map((p) => [p.id, Number((p as unknown as Record<string, unknown>).costPrice ?? 0)])
+    products.map((p) => {
+      const rec = p as unknown as Record<string, unknown>;
+      return [p.id, Number(rec.costPrice ?? rec.purchasePrice ?? 0)];
+    })
   );
   let cogs = 0;
   for (const sale of completedSales) {
     for (const item of sale.items) {
+      cogs += (productCostMap.get(item.productId) ?? 0) * item.quantity;
+    }
+  }
+  for (const ord of activeUnconvertedOrders) {
+    for (const item of ord.items || []) {
       cogs += (productCostMap.get(item.productId) ?? 0) * item.quantity;
     }
   }

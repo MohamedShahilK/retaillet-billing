@@ -17,8 +17,13 @@
 
 "use client";
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import {
+  getOrders,
+  convertOrderToSale,
+  updateOrderStatus,
+} from "@/lib/services/orderService";
 import {
   Plus,
   ShoppingBag,
@@ -102,6 +107,130 @@ export default function SalesManagementPage() {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 4000);
   };
+
+  const loadOrders = useCallback(async () => {
+    try {
+      const list = await getOrders();
+      const mapped: Order[] = list.map((o) => {
+        const raw = o as unknown as Record<string, unknown>;
+        const mappedStatus: Order["status"] =
+          o.status === "COMPLETED"
+            ? "completed"
+            : o.status === "CANCELLED"
+            ? "cancelled"
+            : "pending";
+        const createdAtStr =
+          raw.createdAt &&
+          typeof (raw.createdAt as { toDate?: () => Date }).toDate === "function"
+            ? (raw.createdAt as { toDate: () => Date }).toDate().toISOString()
+            : new Date().toISOString();
+
+        const mappedItems = (o.items || []).map((it, idx) => {
+          const sub = it.unitPrice * it.quantity;
+          const taxAmt = (sub * (it.gstRate || 0)) / 100;
+          const disc = it.discountAmount || 0;
+          const tot = sub + taxAmt - disc;
+          return {
+            id: `${o.id}-${idx}`,
+            productId: it.productId,
+            name: it.productName,
+            productName: it.productName,
+            sku: it.sku || "",
+            category: "General",
+            unitPrice: it.unitPrice,
+            quantity: it.quantity,
+            reservedStock: o.status === "PENDING" ? it.quantity : 0,
+            stockStatus: (o.status === "CANCELLED" ? "restocked" : "reserved") as
+              | "reserved"
+              | "restocked",
+            taxRate: it.gstRate || 0,
+            taxAmount: taxAmt,
+            discount: disc,
+            subtotal: sub,
+            total: tot,
+            lineTotal: tot,
+          };
+        });
+
+        const computedSubtotal = mappedItems.reduce((s, it) => s + it.subtotal, 0);
+        const computedTaxTotal = mappedItems.reduce((s, it) => s + it.taxAmount, 0);
+        const computedDiscountTotal = mappedItems.reduce((s, it) => s + it.discount, 0);
+        const computedTotal = mappedItems.reduce((s, it) => s + it.total, 0) || o.totalAmount || 0;
+
+        return {
+          id: o.id,
+          orderNumber: `ORD-${o.id.slice(0, 6).toUpperCase()}`,
+          orderType: "walk_in",
+          status: mappedStatus,
+          customer: {
+            id: o.customerId || "walk-in",
+            name: o.customerName || "Walk-in Customer",
+            email: "",
+            phone: String(raw.customerPhone || ""),
+            customerType: "retail",
+          },
+          items: mappedItems,
+          subtotal: computedSubtotal,
+          taxTotal: computedTaxTotal,
+          discountTotal: computedDiscountTotal,
+          shippingFee: 0,
+          totalAmount: computedTotal,
+          depositPaid: 0,
+          depositAmount: 0,
+          balanceDue: o.status === "COMPLETED" ? 0 : computedTotal,
+          paymentStatus: o.status === "COMPLETED" ? "paid" : "unpaid",
+          paymentMethod: "cash",
+          shippingMethod: "store_pickup",
+          orderDate: createdAtStr,
+          shippingAddress: String(raw.customerAddress || ""),
+          notes: o.notes || "",
+          invoiceNumber: o.convertedSaleId
+            ? `INV-${o.convertedSaleId.slice(0, 6).toUpperCase()}`
+            : undefined,
+          trackingSteps: [
+            {
+              stage: "placed",
+              label: "Order Placed",
+              completed: true,
+              current: o.status === "PENDING",
+            },
+            {
+              stage: "delivered",
+              label: "Completed",
+              completed: o.status === "COMPLETED",
+              current: o.status === "COMPLETED",
+            },
+          ],
+          createdAt: createdAtStr,
+          updatedAt: createdAtStr,
+        };
+      });
+
+      setOrders(mapped);
+
+      const pendingCount = mapped.filter((m) => m.status === "pending").length;
+      const completed = mapped.filter((m) => m.status === "completed");
+      const totalRevenue = mapped
+        .filter((m) => m.status !== "cancelled")
+        .reduce((s, m) => s + m.totalAmount, 0);
+
+      setMetrics({
+        ...INITIAL_SALES_METRICS,
+        totalSalesVolume: totalRevenue,
+        totalOrdersCount: mapped.length,
+        pendingOrdersCount: pendingCount,
+        completedOrdersCount: completed.length,
+        cancelledOrdersCount: mapped.filter((m) => m.status === "cancelled").length,
+        averageOrderValue: mapped.length > 0 ? totalRevenue / mapped.length : 0,
+      });
+    } catch (err) {
+      console.warn("Failed to load orders:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
 
   // --- 6. Business Action Handlers ---
 

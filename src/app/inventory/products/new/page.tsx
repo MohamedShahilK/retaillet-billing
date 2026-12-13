@@ -30,6 +30,7 @@ import {
   createBrand,
   type TaxConfigRecord,
 } from "@/lib/services/productService";
+import { getSuppliers, type SupplierRecord } from "@/lib/services/supplierService";
 import { TaxRateBracket, ItemStatus, Product } from "@/types/product-management";
 import { formatCurrency } from "@/lib/utils";
 
@@ -53,20 +54,23 @@ function ProductFormPageContent() {
   const [categories, setCategories] = useState<TaxonomyOption[]>([]);
   const [brands, setBrands] = useState<TaxonomyOption[]>([]);
   const [taxes, setTaxes] = useState<TaxConfigRecord[]>([]);
+  const [suppliers, setSuppliers] = useState<SupplierRecord[]>([]);
   const [loadingTaxonomies, setLoadingTaxonomies] = useState(true);
 
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [brandId, setBrandId] = useState("");
+  const [supplierId, setSupplierId] = useState("");
   const [selectedTaxId, setSelectedTaxId] = useState("");
 
   const loadTaxonomies = () => {
     setLoadingTaxonomies(true);
-    Promise.all([getCategories(), getBrands(), getTaxes()])
-      .then(([cats, brs, txs]) => {
+    Promise.all([getCategories(), getBrands(), getTaxes(), getSuppliers()])
+      .then(([cats, brs, txs, sups]) => {
         setCategories(cats);
         setBrands(brs);
         setTaxes(txs);
+        setSuppliers(sups);
       })
       .catch(() => {})
       .finally(() => setLoadingTaxonomies(false));
@@ -85,6 +89,7 @@ function ProductFormPageContent() {
         setName(prod.name || "");
         if (prod.category?.id) setCategoryId(prod.category.id);
         if (prod.brand?.id) setBrandId(prod.brand.id);
+        if (raw.supplierId) setSupplierId(String(raw.supplierId));
         if (raw.taxId) setSelectedTaxId(String(raw.taxId));
         setPurchasePrice(
           raw.purchasePrice !== undefined || raw.costPrice !== undefined
@@ -152,12 +157,15 @@ function ProductFormPageContent() {
     try {
       const cat = categories.find((c) => c.id === categoryId);
       const br = brands.find((b) => b.id === brandId);
+      const sup = suppliers.find((s) => s.id === supplierId);
       const selectedTax = taxes.find((t) => t.id === selectedTaxId);
 
       const productPayload: Omit<Product, "id"> & Record<string, unknown> = {
         name: name.trim(),
         sku: "",
         barcode: "",
+        supplierId: sup ? sup.id : undefined,
+        supplierName: sup ? sup.name : undefined,
         category: cat
           ? { id: cat.id, name: cat.name, code: cat.name.slice(0, 3).toUpperCase(), isActive: true }
           : { id: "", name: "", code: "", isActive: true },
@@ -347,6 +355,24 @@ function ProductFormPageContent() {
                       }))}
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                    Supplier
+                  </label>
+                  <SelectDropdown
+                    value={supplierId}
+                    onChange={setSupplierId}
+                    disabled={loadingTaxonomies}
+                    placeholder="Select supplier..."
+                    clearLabel="Clear supplier"
+                    options={suppliers.map((s) => ({
+                      value: s.id,
+                      label: s.name,
+                      hint: s.gstin || s.phone || undefined,
+                    }))}
+                  />
                 </div>
 
                 <div>

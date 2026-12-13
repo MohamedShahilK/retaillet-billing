@@ -202,6 +202,9 @@ export function ProductTable({
                 </div>
               </th>
 
+              {/* Supplier */}
+              <th className="py-3 px-4">Supplier</th>
+
               {/* Purchase / Cost Price */}
               <th
                 onClick={() => onSortChange("purchasePrice")}
@@ -249,7 +252,7 @@ export function ProductTable({
           <tbody className="divide-y divide-slate-100 text-xs">
             {products.length === 0 ? (
               <tr>
-                <td colSpan={8} className="p-0">
+                <td colSpan={9} className="p-0">
                   {!isFullyConnected ? (
                     <ServerOfflineCard entityName="products" />
                   ) : (
@@ -341,9 +344,28 @@ export function ProductTable({
                             >
                               {product.category.name}
                             </span>
+                            {product.supplierName && (
+                              <>
+                                <span className="text-slate-300">•</span>
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700">
+                                  {product.supplierName}
+                                </span>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
+                    </td>
+
+                    {/* Supplier */}
+                    <td className="py-3 px-4">
+                      {product.supplierName ? (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/70">
+                          {product.supplierName}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </td>
 
                     {/* Cost Price */}

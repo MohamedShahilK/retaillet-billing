@@ -32,6 +32,7 @@ export const DEFAULT_NAV_GROUPS: NavGroup[] = [
     groupTitle: "Inventory & Stock",
     items: [
       { label: "Products", href: "/inventory/products", iconName: "Box" },
+      { label: "Purchases", href: "/purchases", iconName: "ShoppingBag" },
       { label: "Suppliers", href: "/suppliers", iconName: "Truck" },
       { label: "Categories, Brands & Tax", href: "/inventory/taxonomies", iconName: "Layers" },
       { label: "Stock Ledger", href: "/inventory/stock-ledger", iconName: "Boxes" },

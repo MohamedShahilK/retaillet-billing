@@ -173,6 +173,8 @@ export default function ProductsManagementPage() {
             minStock: Number(raw.minStock ?? raw.minStockLevel ?? bp.low_stock_threshold) || 5,
             currentStock: Number(raw.currentStock ?? raw.stockQuantity ?? bp.current_stock) || 0,
             imageUrl: raw.imageUrl ? String(raw.imageUrl) : undefined,
+            supplierId: raw.supplierId ? String(raw.supplierId) : undefined,
+            supplierName: raw.supplierName ? String(raw.supplierName) : undefined,
             status: (raw.status === "active" || raw.status === "inactive" || raw.status === "archived"
               ? raw.status
               : bp.is_active !== false

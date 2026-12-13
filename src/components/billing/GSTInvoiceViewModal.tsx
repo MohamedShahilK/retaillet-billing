@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { Invoice } from "@/types/billing-management";
 import { formatINR, formatIndianDate, numberToIndianWords } from "@/lib/gst";
+import { generateInvoicePdf } from "@/lib/pdf/generateInvoicePdf";
 import { cn } from "@/lib/utils";
 
 export interface GSTInvoiceViewModalProps {
@@ -70,19 +71,8 @@ export function GSTInvoiceViewModal({
     }
   };
 
-  const handleDownloadJson = () => {
-    const dataStr =
-      "data:text/json;charset=utf-8," +
-      encodeURIComponent(JSON.stringify(invoice, null, 2));
-    const downloadAnchor = document.createElement("a");
-    downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute(
-      "download",
-      `${invoice.invoiceNumber}_GST_Invoice.json`
-    );
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
+  const handleDownloadPdf = () => {
+    generateInvoicePdf(invoice);
   };
 
   return (
@@ -177,22 +167,22 @@ export function GSTInvoiceViewModal({
               </button>
             </div>
 
-            {/* Print Button */}
+            {/* Print / Save PDF Button */}
             <button
               onClick={handlePrint}
-              className="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg flex items-center gap-1.5 shadow-xs transition-colors"
+              className="px-3 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg flex items-center gap-1.5 shadow-xs transition-colors"
             >
               <Printer className="w-4 h-4" />
-              <span>Print</span>
+              <span>Print / Save PDF</span>
             </button>
 
-            {/* Download Button */}
+            {/* Download PDF Button */}
             <button
-              onClick={handleDownloadJson}
+              onClick={handleDownloadPdf}
               className="px-3 py-1.5 text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg flex items-center gap-1.5 transition-colors"
             >
               <Download className="w-4 h-4" />
-              <span>Export</span>
+              <span>Download PDF</span>
             </button>
 
             {/* Close */}
@@ -379,63 +369,89 @@ export function GSTInvoiceViewModal({
 
                 {/* 4. Line Items Table */}
                 <div className="border border-slate-200 rounded-lg overflow-hidden">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full text-left text-[11px]">
                     <thead className="bg-slate-900 text-white font-semibold">
                       <tr>
-                        <th className="py-2 px-2 text-center w-8">#</th>
+                        <th className="py-2 px-1.5 text-center w-7">#</th>
                         <th className="py-2 px-2">Item Description</th>
-                        <th className="py-2 px-2 text-center">HSN</th>
-                        <th className="py-2 px-2 text-center">Qty</th>
-                        <th className="py-2 px-2 text-right">Unit Rate</th>
-                        <th className="py-2 px-2 text-right">Disc.</th>
-                        <th className="py-2 px-2 text-right">Taxable</th>
-                        <th className="py-2 px-2 text-center">GST%</th>
-                        <th className="py-2 px-2 text-right">Tax Amt</th>
+                        <th className="py-2 px-1.5 text-center">HSN</th>
+                        <th className="py-2 px-1.5 text-center">Qty</th>
+                        <th className="py-2 px-1.5 text-right">Rate</th>
+                        <th className="py-2 px-1.5 text-right">Gross</th>
+                        <th className="py-2 px-1.5 text-right">Disc.</th>
+                        {!isInterState ? (
+                          <>
+                            <th className="py-2 px-1.5 text-right">CGST</th>
+                            <th className="py-2 px-1.5 text-right">SGST</th>
+                          </>
+                        ) : (
+                          <th className="py-2 px-1.5 text-right">IGST</th>
+                        )}
                         <th className="py-2 px-2 text-right">Total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {invoice.items.map((item, idx) => (
-                        <tr key={item.id} className="hover:bg-slate-50/50">
-                          <td className="py-2 px-2 text-center text-slate-400 font-mono">
-                            {idx + 1}
-                          </td>
-                          <td className="py-2 px-2">
-                            <span className="font-bold text-slate-900 block">
-                              {item.name}
-                            </span>
-                            <span className="text-[11px] text-slate-500 font-mono">
-                              SKU: {item.sku}
-                            </span>
-                          </td>
-                          <td className="py-2 px-2 text-center font-mono">
-                            {item.hsnCode}
-                          </td>
-                          <td className="py-2 px-2 text-center font-semibold">
-                            {item.quantity} {item.unit}
-                          </td>
-                          <td className="py-2 px-2 text-right font-mono">
-                            {formatINR(item.unitPrice, false)}
-                          </td>
-                          <td className="py-2 px-2 text-right font-mono text-slate-600">
-                            {item.discountAmount > 0
-                              ? formatINR(item.discountAmount, false)
-                              : "-"}
-                          </td>
-                          <td className="py-2 px-2 text-right font-mono font-medium">
-                            {formatINR(item.taxableAmount)}
-                          </td>
-                          <td className="py-2 px-2 text-center font-mono">
-                            {item.taxRate}%
-                          </td>
-                          <td className="py-2 px-2 text-right font-mono">
-                            {formatINR(item.taxAmount)}
-                          </td>
-                          <td className="py-2 px-2 text-right font-mono font-bold text-slate-900">
-                            {formatINR(item.totalAmount)}
-                          </td>
-                        </tr>
-                      ))}
+                      {invoice.items.map((item, idx) => {
+                        const grossAmount = item.unitPrice * item.quantity;
+                        const halfRate = item.taxRate / 2;
+                        const cgstAmt = item.taxAmount / 2;
+                        const sgstAmt = item.taxAmount - cgstAmt;
+                        return (
+                          <tr key={item.id} className="hover:bg-slate-50/50">
+                            <td className="py-2 px-1.5 text-center text-slate-400 font-mono">
+                              {idx + 1}
+                            </td>
+                            <td className="py-2 px-2">
+                              <span className="font-bold text-slate-900 block">
+                                {item.name}
+                              </span>
+                            </td>
+                            <td className="py-2 px-1.5 text-center font-mono">
+                              {item.hsnCode || "-"}
+                            </td>
+                            <td className="py-2 px-1.5 text-center font-semibold">
+                              {item.quantity}
+                            </td>
+                            <td className="py-2 px-1.5 text-right font-mono">
+                              {formatINR(item.unitPrice, false)}
+                            </td>
+                            <td className="py-2 px-1.5 text-right font-mono">
+                              {formatINR(grossAmount, false)}
+                            </td>
+                            <td className="py-2 px-1.5 text-right font-mono text-slate-600">
+                              {item.discountAmount > 0
+                                ? formatINR(item.discountAmount, false)
+                                : "-"}
+                            </td>
+                            {!isInterState ? (
+                              <>
+                                <td className="py-2 px-1.5 text-right font-mono">
+                                  <div>{formatINR(cgstAmt)}</div>
+                                  <div className="text-[10px] text-slate-500">
+                                    ({halfRate}%)
+                                  </div>
+                                </td>
+                                <td className="py-2 px-1.5 text-right font-mono">
+                                  <div>{formatINR(sgstAmt)}</div>
+                                  <div className="text-[10px] text-slate-500">
+                                    ({halfRate}%)
+                                  </div>
+                                </td>
+                              </>
+                            ) : (
+                              <td className="py-2 px-1.5 text-right font-mono">
+                                <div>{formatINR(item.taxAmount)}</div>
+                                <div className="text-[10px] text-slate-500">
+                                  ({item.taxRate}%)
+                                </div>
+                              </td>
+                            )}
+                            <td className="py-2 px-2 text-right font-mono font-bold text-slate-900">
+                              {formatINR(item.totalAmount)}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
