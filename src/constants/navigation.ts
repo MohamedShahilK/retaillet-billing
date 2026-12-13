@@ -45,4 +45,10 @@ export const DEFAULT_NAV_GROUPS: NavGroup[] = [
       { label: "Suppliers", href: "/suppliers", iconName: "Truck" },
     ],
   },
+  {
+    groupTitle: "Settings",
+    items: [
+      { label: "Theme Settings", href: "/settings/theme", iconName: "Sliders" },
+    ],
+  },
 ];

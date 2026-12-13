@@ -81,43 +81,45 @@ export default function CustomersPage() {
 
   // Loading & Live API status
   const [isLoading, setIsLoading] = useState(false);
-  const [isLiveApi, setIsLiveApi] = useState(false);
+  const [isLiveApi, setIsLiveApi] = useState(true);
 
   /**
-   * Loads customers from backend
+   * Loads customers from Firestore
    */
   const loadCustomers = useCallback(async (showIndicator = false) => {
     if (showIndicator) setIsLoading(true);
     try {
       const res = await retailletApi.getCustomers();
-      if (res.isLive && res.data) {
-        setIsLiveApi(true);
-        const mapped: Customer[] = res.data.map((c) => ({
-          id: c.id,
-          name: c.name,
-          mobile: c.phone || "",
-          email: c.email || "",
+      const rawList = Array.isArray(res)
+        ? res
+        : (res as unknown as { data?: typeof res })?.data || [];
+      setIsLiveApi(true);
+      const mapped: Customer[] = rawList.map((c) => {
+        const rec = c as unknown as Record<string, unknown>;
+        return {
+          id: String(rec.id || ""),
+          name: String(rec.name || ""),
+          mobile: String(rec.phone || ""),
+          email: String(rec.email || ""),
           billingAddress: {
-            street: c.address || "",
+            street: String(rec.address || ""),
             city: "",
             state: "",
             postalCode: "",
             country: "India",
           },
-          gstin: c.tax_id || undefined,
+          gstin: rec.tax_id ? String(rec.tax_id) : undefined,
           customerType: "Retail" as const,
-          creditLimit: Number(c.credit_limit) || 0,
+          creditLimit: Number(rec.credit_limit) || 0,
           totalPurchases: 0,
-          outstandingBalance: Number(c.current_balance) || 0,
+          outstandingBalance: Number(rec.current_balance) || 0,
           loyaltyPoints: 0,
-          status: c.is_active !== false ? "Active" : "Inactive",
+          status: rec.is_active !== false ? "Active" : "Inactive",
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
-        }));
-        setCustomers(mapped);
-      } else {
-        setIsLiveApi(false);
-      }
+        };
+      });
+      setCustomers(mapped);
     } catch {
       setIsLiveApi(false);
     } finally {

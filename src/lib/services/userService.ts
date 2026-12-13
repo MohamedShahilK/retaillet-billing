@@ -1,6 +1,7 @@
 import {
   COLLECTIONS,
   deleteDocument,
+  getDocument,
   orderBy,
   queryDocuments,
   setDocument,
@@ -9,6 +10,22 @@ import {
 } from "@/lib/firebase/firestore";
 import { serverTimestamp } from "firebase/firestore";
 
+export interface ThemeSettings {
+  mode: "light" | "dark" | "system";
+  accentColor: string;
+  fontScale: "compact" | "default" | "comfortable";
+  borderRadius: "sharp" | "rounded" | "pill";
+  sidebarStyle: "light" | "dark";
+}
+
+export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
+  mode: "light",
+  accentColor: "#f97316",
+  fontScale: "default",
+  borderRadius: "rounded",
+  sidebarStyle: "light",
+};
+
 export interface UserDoc {
   id: string;
   uid: string;
@@ -16,6 +33,7 @@ export interface UserDoc {
   email: string;
   role: "owner" | "staff" | "test";
   isTestUser: boolean;
+  themeSettings?: ThemeSettings;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -59,4 +77,15 @@ export async function updateUserDoc(
 
 export async function deleteUserDoc(uid: string): Promise<void> {
   await deleteDocument(COLLECTIONS.USERS, uid);
+}
+
+export async function getUserDoc(uid: string): Promise<UserDoc | null> {
+  return getDocument<UserDoc>(COLLECTIONS.USERS, uid);
+}
+
+export async function saveUserTheme(
+  uid: string,
+  themeSettings: ThemeSettings
+): Promise<void> {
+  await setDocument(COLLECTIONS.USERS, uid, { themeSettings }, true);
 }
