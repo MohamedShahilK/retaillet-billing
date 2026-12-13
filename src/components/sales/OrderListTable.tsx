@@ -15,12 +15,14 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Search,
   Filter,
   FileCheck,
   Eye,
   Ban,
+  Pencil,
   RotateCcw,
   Calendar,
   Clock,
@@ -808,6 +810,20 @@ export function OrderListTable({
                               <span className="hidden xl:inline">Return</span>
                             </button>
                           )}
+
+                          {/* Edit Order (Pending & within delivery date) */}
+                          {isPending &&
+                            (!order.deliveryDate ||
+                              new Date().toISOString().split("T")[0] <=
+                                order.deliveryDate) && (
+                              <Link
+                                href={`/orders/new?id=${order.id}`}
+                                className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                                title="Edit Order (within delivery date)"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </Link>
+                            )}
 
                           {/* Cancel Order with Stock Reversal (Pending only) */}
                           {isPending && (

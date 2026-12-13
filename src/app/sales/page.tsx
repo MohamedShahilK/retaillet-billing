@@ -181,6 +181,7 @@ export default function SalesManagementPage() {
           paymentStatus: o.status === "COMPLETED" ? "paid" : "unpaid",
           paymentMethod: "cash",
           shippingMethod: "store_pickup",
+          deliveryDate: raw.deliveryDate ? String(raw.deliveryDate) : undefined,
           orderDate: createdAtStr,
           shippingAddress: String(raw.customerAddress || ""),
           notes: o.notes || "",

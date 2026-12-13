@@ -64,6 +64,12 @@ function OrderFormContent() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const isPastDeliveryDate = Boolean(
+    isEditMode &&
+      deliveryDate &&
+      new Date().toISOString().split("T")[0] > deliveryDate
+  );
+
   useEffect(() => {
     async function loadData() {
       setLoadingLists(true);
@@ -246,6 +252,15 @@ function OrderFormContent() {
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
               <span>
                 Order {isEditMode ? "updated" : "saved"} in Firestore! Redirecting to sales...
+              </span>
+            </div>
+          )}
+
+          {isPastDeliveryDate && (
+            <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl text-amber-800 text-sm flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>
+                The delivery date ({deliveryDate}) has passed. This order can no longer be edited.
               </span>
             </div>
           )}
@@ -501,7 +516,7 @@ function OrderFormContent() {
 
                 <button
                   type="submit"
-                  disabled={saving || isSubmitted}
+                  disabled={saving || isSubmitted || isPastDeliveryDate}
                   className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-xl text-sm font-semibold shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 transition-all"
                 >
                   {saving ? (
