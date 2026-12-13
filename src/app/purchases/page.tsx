@@ -23,7 +23,12 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { QuickPosModal } from "@/components/pos/QuickPosModal";
 import { CommandPaletteModal } from "@/components/dashboard/CommandPaletteModal";
 import { getPurchases, type PurchaseRecord } from "@/lib/services/purchaseService";
-import { createPurchaseReturn, type ReturnItemInput } from "@/lib/services/returnService";
+import {
+  createPurchaseReturn,
+  getReturns,
+  type ReturnItemInput,
+  type ReturnRecord,
+} from "@/lib/services/returnService";
 import { generateReturnBillPdf } from "@/lib/pdf/generateInvoicePdf";
 import { formatCurrency } from "@/lib/utils";
 
@@ -34,6 +39,7 @@ export default function PurchasesPage() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
   const [purchases, setPurchases] = useState<PurchaseRecord[]>([]);
+  const [purchaseReturns, setPurchaseReturns] = useState<ReturnRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [modeFilter, setModeFilter] = useState<"ALL" | "SINGLE" | "MULTIPLE">("ALL");
@@ -45,17 +51,54 @@ export default function PurchasesPage() {
   const [returning, setReturning] = useState(false);
   const [returnError, setReturnError] = useState<string | null>(null);
 
+  const returnedQtyByProduct = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!returnPurchase) return map;
+    for (const r of purchaseReturns) {
+      if (r.returnType === "PURCHASE_RETURN" && r.referenceId === returnPurchase.id) {
+        for (const it of r.items || []) {
+          map.set(it.productId, (map.get(it.productId) || 0) + (it.quantity || 0));
+        }
+      }
+    }
+    return map;
+  }, [returnPurchase, purchaseReturns]);
+
+  const availablePurchaseReturnItems = useMemo(() => {
+    if (!returnPurchase) return [];
+    return (returnPurchase.items || [])
+      .map((it) => {
+        const ret = returnedQtyByProduct.get(it.productId) || 0;
+        const remaining = Math.max(0, it.quantity - ret);
+        return { ...it, alreadyReturned: ret, remainingQty: remaining };
+      })
+      .filter((it) => it.remainingQty > 0);
+  }, [returnPurchase, returnedQtyByProduct]);
+
+  const alreadyReturnedPurchaseItems = useMemo(() => {
+    if (!returnPurchase) return [];
+    return (returnPurchase.items || [])
+      .map((it) => ({
+        productId: it.productId,
+        productName: it.productName,
+        alreadyReturned: returnedQtyByProduct.get(it.productId) || 0,
+      }))
+      .filter((it) => it.alreadyReturned > 0);
+  }, [returnPurchase, returnedQtyByProduct]);
+
   const handleConfirmSupplierReturn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!returnPurchase) return;
     setReturnError(null);
 
     const chosen: ReturnItemInput[] = [];
-    for (const it of returnPurchase.items || []) {
+    for (const it of availablePurchaseReturnItems) {
       const qty = Number(returnQtys[it.productId] || 0);
       if (qty > 0) {
-        if (qty > it.quantity) {
-          setReturnError(`Return qty for ${it.productName} cannot exceed ${it.quantity}.`);
+        if (qty > it.remainingQty) {
+          setReturnError(
+            `Return qty for ${it.productName} cannot exceed available ${it.remainingQty}.`
+          );
           return;
         }
         chosen.push({
@@ -104,8 +147,9 @@ export default function PurchasesPage() {
   const loadPurchases = async () => {
     setLoading(true);
     try {
-      const list = await getPurchases();
+      const [list, rets] = await Promise.all([getPurchases(), getReturns()]);
       setPurchases(list);
+      setPurchaseReturns(rets);
     } catch (err) {
       console.warn("Failed to load purchases:", err);
     } finally {
@@ -297,6 +341,17 @@ export default function PurchasesPage() {
                   ) : (
                     filtered.map((p) => {
                       const isMulti = p.mode === "MULTIPLE";
+                      const retMap = new Map<string, number>();
+                      for (const r of purchaseReturns) {
+                        if (r.returnType === "PURCHASE" && r.referenceId === p.id) {
+                          for (const it of r.items || []) {
+                            retMap.set(it.productId, (retMap.get(it.productId) || 0) + (it.quantity || 0));
+                          }
+                        }
+                      }
+                      const hasReturnableItems = (p.items || []).some(
+                        (it) => it.quantity - (retMap.get(it.productId) || 0) > 0
+                      );
                       return (
                         <tr key={p.id} className="hover:bg-slate-50/70">
                           <td className="py-3 px-4 font-bold text-slate-900 font-mono">
@@ -342,13 +397,19 @@ export default function PurchasesPage() {
                           <td className="py-3 px-4 text-right">
                             <button
                               type="button"
+                              disabled={!hasReturnableItems}
+                              title={
+                                hasReturnableItems
+                                  ? "Return Products"
+                                  : "All items have already been returned"
+                              }
                               onClick={() => {
                                 setReturnPurchase(p);
                                 setReturnQtys({});
                                 setReturnExplanation("");
                                 setReturnError(null);
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-semibold"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 disabled:cursor-not-allowed text-amber-800 border border-amber-200 rounded-lg text-[11px] font-semibold"
                             >
                               <RotateCcw className="w-3 h-3" />
                               <span>Return</span>
@@ -404,49 +465,73 @@ export default function PurchasesPage() {
                 </div>
               )}
 
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
-                    <tr>
-                      <th className="py-2 px-3">Product</th>
-                      <th className="py-2 px-3 text-center">Purchased Qty</th>
-                      <th className="py-2 px-3 text-right">Cost</th>
-                      <th className="py-2 px-3 text-center">Return Qty</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {(returnPurchase.items || []).map((it) => (
-                      <tr key={it.productId}>
-                        <td className="py-2 px-3 font-semibold text-slate-800">
-                          {it.productName}
-                        </td>
-                        <td className="py-2 px-3 text-center">{it.quantity}</td>
-                        <td className="py-2 px-3 text-right font-mono">
-                          {formatCurrency(it.unitCost, true)}
-                        </td>
-                        <td className="py-2 px-3 text-center">
-                          <input
-                            type="number"
-                            min="0"
-                            max={it.quantity}
-                            value={returnQtys[it.productId] ?? 0}
-                            onChange={(e) =>
-                              setReturnQtys((prev) => ({
-                                ...prev,
-                                [it.productId]: Math.max(
-                                  0,
-                                  Math.min(it.quantity, Number(e.target.value) || 0)
-                                ),
-                              }))
-                            }
-                            className="w-20 px-2 py-1 text-center bg-slate-50 border border-slate-200 rounded-lg"
-                          />
-                        </td>
-                      </tr>
+              {alreadyReturnedPurchaseItems.length > 0 && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1">
+                  <p className="font-bold text-amber-800">Already Returned Items:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {alreadyReturnedPurchaseItems.map((ar) => (
+                      <span
+                        key={ar.productId}
+                        className="px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-800 font-medium"
+                      >
+                        {ar.productName} ({ar.alreadyReturned} returned)
+                      </span>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </div>
+                </div>
+              )}
+
+              {availablePurchaseReturnItems.length === 0 ? (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+                  All items from this purchase have already been returned.
+                </div>
+              ) : (
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
+                      <tr>
+                        <th className="py-2 px-3">Available Product</th>
+                        <th className="py-2 px-3 text-center">Remaining Qty</th>
+                        <th className="py-2 px-3 text-right">Cost</th>
+                        <th className="py-2 px-3 text-center">Return Qty</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {availablePurchaseReturnItems.map((it) => (
+                        <tr key={it.productId}>
+                          <td className="py-2 px-3 font-semibold text-slate-800">
+                            {it.productName}
+                          </td>
+                          <td className="py-2 px-3 text-center font-semibold text-indigo-700">
+                            {it.remainingQty}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono">
+                            {formatCurrency(it.unitCost, true)}
+                          </td>
+                          <td className="py-2 px-3 text-center">
+                            <input
+                              type="number"
+                              min="0"
+                              max={it.remainingQty}
+                              value={returnQtys[it.productId] ?? 0}
+                              onChange={(e) =>
+                                setReturnQtys((prev) => ({
+                                  ...prev,
+                                  [it.productId]: Math.max(
+                                    0,
+                                    Math.min(it.remainingQty, Number(e.target.value) || 0)
+                                  ),
+                                }))
+                              }
+                              className="w-20 px-2 py-1 text-center bg-slate-50 border border-slate-200 rounded-lg"
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1.5">
@@ -473,8 +558,8 @@ export default function PurchasesPage() {
               </button>
               <button
                 type="submit"
-                disabled={returning}
-                className="px-5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5"
+                disabled={returning || availablePurchaseReturnItems.length === 0}
+                className="px-5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-xl flex items-center gap-1.5"
               >
                 {returning && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>

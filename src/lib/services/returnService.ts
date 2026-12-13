@@ -35,6 +35,7 @@ export interface ReturnRecord {
   subtotal: number;
   gstTotal: number;
   grandTotal: number;
+  totalReturnedCount?: number;
   explanation: string;
   returnDate: string;
   createdAt?: unknown;
@@ -70,6 +71,7 @@ export async function createSalesReturn(input: {
     gstTotal += gst;
   }
   const grandTotal = Math.round((subtotal + gstTotal) * 100) / 100;
+  const totalReturnedCount = input.items.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
   const returnDate = new Date().toISOString().split("T")[0];
 
   return executeTransaction(async (tx) => {
@@ -130,6 +132,7 @@ export async function createSalesReturn(input: {
       subtotal,
       gstTotal,
       grandTotal,
+      totalReturnedCount,
       explanation: input.explanation,
       returnDate,
       createdBy: uid,
@@ -166,6 +169,7 @@ export async function createPurchaseReturn(input: {
     gstTotal += gst;
   }
   const grandTotal = Math.round((subtotal + gstTotal) * 100) / 100;
+  const totalReturnedCount = input.items.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
   const returnDate = new Date().toISOString().split("T")[0];
 
   return executeTransaction(async (tx) => {
@@ -239,6 +243,7 @@ export async function createPurchaseReturn(input: {
       subtotal,
       gstTotal,
       grandTotal,
+      totalReturnedCount,
       explanation: input.explanation,
       returnDate,
       createdBy: uid,

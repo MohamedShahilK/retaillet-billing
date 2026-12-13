@@ -41,6 +41,9 @@ import {
   ExternalLink,
   ShieldAlert,
   ShoppingBag,
+  ChevronDown,
+  Download,
+  X,
 } from "lucide-react";
 import {
   Order,
@@ -49,6 +52,8 @@ import {
   PaymentStatus,
   SalesReturn,
 } from "@/types/sales-management";
+import type { ReturnRecord } from "@/lib/services/returnService";
+import { generateReturnBillPdf } from "@/lib/pdf/generateInvoicePdf";
 import { formatCurrency, cn } from "@/lib/utils";
 import { useSystemHealth } from "@/context/SystemHealthContext";
 import { ServerOfflineCard } from "@/components/common/ServerOfflineCard";
@@ -70,6 +75,10 @@ export interface OrderListTableProps {
   onCancelOrder: (order: Order) => void;
   /** Callback to initiate sales return */
   onProcessReturn: (order: Order) => void;
+  /** Callback to download bill PDF for completed order */
+  onDownloadBill?: (order: Order) => void;
+  /** Detailed Firestore return records for bill selection */
+  firestoreReturns?: ReturnRecord[];
   /** Callback to create a new order */
   onNewOrder: () => void;
 }
@@ -86,6 +95,8 @@ export function OrderListTable({
   onConvertToInvoice,
   onCancelOrder,
   onProcessReturn,
+  onDownloadBill,
+  firestoreReturns = [],
   onNewOrder,
 }: OrderListTableProps) {
   const { isFullyConnected } = useSystemHealth();
@@ -95,6 +106,7 @@ export function OrderListTable({
   const [paymentFilter, setPaymentFilter] = useState<PaymentStatus | "all">("all");
   const [sortField, setSortField] = useState<"date" | "amount" | "orderNumber">("date");
   const [sortAsc, setSortAsc] = useState(false);
+  const [billPickerOrder, setBillPickerOrder] = useState<Order | null>(null);
 
   // --- 2. Tab Counts Computation ---
   const counts = useMemo(() => {
@@ -106,6 +118,32 @@ export function OrderListTable({
       returns: returns.length,
     };
   }, [orders, returns]);
+
+  const returnedQtyByOrder = useMemo(() => {
+    const map = new Map<string, Map<string, number>>();
+    for (const ret of returns) {
+      let itemMap = map.get(ret.orderId);
+      if (!itemMap) {
+        itemMap = new Map<string, number>();
+        map.set(ret.orderId, itemMap);
+      }
+      for (const it of ret.items || []) {
+        itemMap.set(it.productId, (itemMap.get(it.productId) || 0) + (it.quantityReturned || 0));
+      }
+    }
+    return map;
+  }, [returns]);
+
+  const returnRecordsByOrder = useMemo(() => {
+    const map = new Map<string, ReturnRecord[]>();
+    for (const r of firestoreReturns) {
+      if (!r.referenceId) continue;
+      const list = map.get(r.referenceId) || [];
+      list.push(r);
+      map.set(r.referenceId, list);
+    }
+    return map;
+  }, [firestoreReturns]);
 
   // --- 3. Filtered Orders Computation ---
   const filteredOrders = useMemo(() => {
@@ -799,16 +837,60 @@ export function OrderListTable({
                             </button>
                           )}
 
-                          {/* Process Return (Completed only) */}
+                          {/* Bill PDF & Process Return (Completed only) */}
                           {isCompleted && (
-                            <button
-                              onClick={() => onProcessReturn(order)}
-                              className="inline-flex items-center gap-1 px-2 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-lg text-xs font-semibold transition-colors"
-                              title="Process Sales Return & Refund"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                              <span className="hidden xl:inline">Return</span>
-                            </button>
+                            <>
+                              {onDownloadBill && (() => {
+                                const orderReturnBills = returnRecordsByOrder.get(order.id) || [];
+                                const hasReturns = orderReturnBills.length > 0;
+                                return (
+                                  <button
+                                    onClick={() => {
+                                      if (hasReturns) {
+                                        setBillPickerOrder(order);
+                                      } else {
+                                        onDownloadBill(order);
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-semibold transition-colors"
+                                    title={
+                                      hasReturns
+                                        ? `Select Invoice or Return Bill (${orderReturnBills.length} return bill${orderReturnBills.length > 1 ? "s" : ""})`
+                                        : "Download Tax Invoice PDF"
+                                    }
+                                  >
+                                    <Receipt className="w-3.5 h-3.5" />
+                                    <span className="hidden xl:inline">Bill</span>
+                                    {hasReturns && <ChevronDown className="w-3 h-3" />}
+                                  </button>
+                                );
+                              })()}
+                              <button
+                                onClick={() => onProcessReturn(order)}
+                                disabled={
+                                  !order.items.some(
+                                    (it) =>
+                                      it.quantity -
+                                        (returnedQtyByOrder.get(order.id)?.get(it.productId) || 0) >
+                                      0
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-1.5 bg-purple-50 hover:bg-purple-100 disabled:opacity-50 disabled:cursor-not-allowed text-purple-700 border border-purple-200 rounded-lg text-xs font-semibold transition-colors"
+                                title={
+                                  order.items.some(
+                                    (it) =>
+                                      it.quantity -
+                                        (returnedQtyByOrder.get(order.id)?.get(it.productId) || 0) >
+                                      0
+                                  )
+                                    ? "Return Products"
+                                    : "All items have already been returned"
+                                }
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span className="hidden xl:inline">Return</span>
+                              </button>
+                            </>
                           )}
 
                           {/* Edit Order (Pending & within delivery date) */}
@@ -852,6 +934,106 @@ export function OrderListTable({
               )}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Bill Selection Modal (Original Invoice vs Return Bills) */}
+      {billPickerOrder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+          onClick={() => setBillPickerOrder(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Select Bill to Download</h3>
+                <p className="text-xs text-slate-500">
+                  {billPickerOrder.orderNumber} • {billPickerOrder.customer.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBillPickerOrder(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+              {/* Original Tax Invoice */}
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Original Tax Invoice
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDownloadBill?.(billPickerOrder);
+                    setBillPickerOrder(null);
+                  }}
+                  className="w-full flex items-center justify-between gap-3 p-3 rounded-xl border border-indigo-200 bg-indigo-50/50 hover:bg-indigo-100/70 text-left transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-mono font-bold text-indigo-900">
+                      {billPickerOrder.invoiceNumber || billPickerOrder.orderNumber}
+                    </p>
+                    <p className="text-[11px] text-slate-600">
+                      Total: {formatCurrency(billPickerOrder.totalAmount, true)}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-600 text-white rounded-lg text-[11px] font-semibold shrink-0">
+                    <Download className="w-3 h-3" />
+                    PDF
+                  </span>
+                </button>
+              </div>
+
+              {/* Returned Bills */}
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-purple-700">
+                  Returned Bills ({(returnRecordsByOrder.get(billPickerOrder.id) || []).length})
+                </p>
+                <div className="space-y-2">
+                  {(returnRecordsByOrder.get(billPickerOrder.id) || []).map((ret) => (
+                    <button
+                      key={ret.id}
+                      type="button"
+                      onClick={() => {
+                        generateReturnBillPdf(ret);
+                        setBillPickerOrder(null);
+                      }}
+                      className="w-full flex items-center justify-between gap-3 p-3 rounded-xl border border-purple-200 bg-purple-50/40 hover:bg-purple-100/60 text-left transition-colors"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-mono font-bold text-slate-900">
+                            {ret.returnNumber}
+                          </span>
+                          <span className="text-[10px] text-slate-500">{ret.returnDate}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 truncate">
+                          {(ret.items || [])
+                            .map((it) => `${it.productName} × ${it.quantity}`)
+                            .join(", ")}
+                        </p>
+                        <p className="text-[11px] font-mono font-semibold text-purple-700">
+                          {formatCurrency(ret.grandTotal, true)}
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 text-white rounded-lg text-[11px] font-semibold shrink-0">
+                        <Download className="w-3 h-3" />
+                        PDF
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

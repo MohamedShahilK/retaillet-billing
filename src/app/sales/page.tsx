@@ -24,6 +24,10 @@ import {
   convertOrderToSale,
   updateOrderStatus,
 } from "@/lib/services/orderService";
+import { createSalesReturn, getReturns, type ReturnRecord } from "@/lib/services/returnService";
+import { generateInvoicePdf, generateReturnBillPdf } from "@/lib/pdf/generateInvoicePdf";
+import { DEFAULT_BUSINESS_PROFILE } from "@/lib/gst";
+import type { Invoice } from "@/types/billing-management";
 import {
   Plus,
   ShoppingBag,
@@ -92,6 +96,7 @@ export default function SalesManagementPage() {
   // --- 3. Core Domain State ---
   const [orders, setOrders] = useState<Order[]>([]);
   const [returns, setReturns] = useState<SalesReturn[]>([]);
+  const [firestoreReturns, setFirestoreReturns] = useState<ReturnRecord[]>([]);
   const [metrics, setMetrics] = useState<SalesMetrics>(INITIAL_SALES_METRICS);
 
   // --- 4. Interactive Modals State ---
@@ -110,7 +115,8 @@ export default function SalesManagementPage() {
 
   const loadOrders = useCallback(async () => {
     try {
-      const list = await getOrders();
+      const [list, rets] = await Promise.all([getOrders(), getReturns()]);
+      setFirestoreReturns(rets.filter((r) => r.returnType === "SALES_RETURN"));
       const mapped: Order[] = list.map((o) => {
         const raw = o as unknown as Record<string, unknown>;
         const mappedStatus: Order["status"] =
@@ -340,35 +346,111 @@ export default function SalesManagementPage() {
     [loadOrders]
   );
 
-  /**
-   * Process Sales Return
-   */
-  const handleReturnProcessed = useCallback((salesReturn: SalesReturn) => {
-    setReturns((prev) => [salesReturn, ...prev]);
-
-    // Update parent order status
-    setOrders((prev) =>
-      prev.map((order) => {
-        if (order.id !== salesReturn.orderId) return order;
-        return {
-          ...order,
-          status: "returned",
-          paymentStatus: "refunded",
-          notes: `${order.notes || ""} [Return ${salesReturn.returnNumber} processed on ${new Date().toLocaleDateString()}]`,
-          updatedAt: new Date().toISOString(),
-        };
-      })
-    );
-
-    // Update metrics
-    setMetrics((prev) => ({
-      ...prev,
-      returnedOrdersCount: prev.returnedOrdersCount + 1,
-      totalReturnsAmount: prev.totalReturnsAmount + salesReturn.netRefundAmount,
-    }));
-
-    showToast(`Return #${salesReturn.returnNumber} processed with ${formatCurrency(salesReturn.netRefundAmount, true)} refund`);
+  const handleDownloadOrderBill = useCallback((order: Order) => {
+    const invoice: Invoice = {
+      id: order.id,
+      invoiceNumber: order.invoiceNumber || order.orderNumber,
+      invoiceDate: order.orderDate.split("T")[0],
+      dueDate: order.orderDate.split("T")[0],
+      invoiceType: "TAX_INVOICE",
+      status: "PAID",
+      business: DEFAULT_BUSINESS_PROFILE,
+      customer: {
+        id: order.customer.id,
+        name: order.customer.name,
+        mobile: order.customer.phone || "",
+        billingAddress: order.shippingAddress || "",
+        city: "",
+        state: DEFAULT_BUSINESS_PROFILE.state,
+        stateCode: DEFAULT_BUSINESS_PROFILE.stateCode,
+        pincode: "",
+        creditBalance: 0,
+      },
+      placeOfSupply: DEFAULT_BUSINESS_PROFILE.state,
+      placeOfSupplyCode: DEFAULT_BUSINESS_PROFILE.stateCode,
+      reverseCharge: false,
+      items: order.items.map((it) => ({
+        id: it.id,
+        productId: it.productId,
+        name: it.name,
+        sku: it.sku || "",
+        hsnCode: "",
+        quantity: it.quantity,
+        unit: "qty",
+        unitPrice: it.unitPrice,
+        mrp: it.unitPrice,
+        discountType: "flat",
+        discountValue: it.discount,
+        discountAmount: it.discount,
+        taxableAmount: it.subtotal,
+        taxRate: it.taxRate as Invoice["items"][number]["taxRate"],
+        cgstRate: it.taxRate / 2,
+        cgstAmount: it.taxAmount / 2,
+        sgstRate: it.taxRate / 2,
+        sgstAmount: it.taxAmount - it.taxAmount / 2,
+        igstRate: 0,
+        igstAmount: 0,
+        taxAmount: it.taxAmount,
+        totalAmount: it.total,
+        availableStock: 0,
+      })),
+      subtotal: order.subtotal,
+      itemDiscountTotal: order.discountTotal,
+      billDiscountType: "flat",
+      billDiscountValue: 0,
+      billDiscountAmount: 0,
+      totalDiscount: order.discountTotal,
+      taxableAmount: order.subtotal,
+      cgstTotal: order.taxTotal / 2,
+      sgstTotal: order.taxTotal - order.taxTotal / 2,
+      igstTotal: 0,
+      totalTax: order.taxTotal,
+      roundOff: 0,
+      grandTotal: order.totalAmount,
+      amountPaid: order.totalAmount,
+      balanceDue: 0,
+      hsnBreakdown: [],
+      payments: [],
+      cashierName: "Retaillet Store",
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+    };
+    generateInvoicePdf(invoice);
   }, []);
+
+  /**
+   * Process Sales Return (Firestore + Stock Restore + Return Bill PDF)
+   */
+  const handleReturnProcessed = useCallback(async (salesReturn: SalesReturn) => {
+    try {
+      const created = await createSalesReturn({
+        saleId: salesReturn.orderId,
+        invoiceNumber: salesReturn.orderNumber,
+        customerId: null,
+        customerName: salesReturn.customer?.name || "Walk-in Customer",
+        items: salesReturn.items.map((it) => {
+          const raw = it as unknown as Record<string, unknown>;
+          return {
+            productId: it.productId,
+            productName: String(raw.name || raw.productName || it.productId),
+            quantity: Number(
+              it.quantityReturned ?? raw.quantity ?? raw.returnedQty ?? 1
+            ),
+            unitPrice: it.unitPrice,
+            gstRate: 0,
+          };
+        }),
+        explanation: salesReturn.notes || salesReturn.items[0]?.reason || "Customer return",
+      });
+
+      generateReturnBillPdf(created);
+      setReturns((prev) => [salesReturn, ...prev]);
+      await loadOrders();
+      showToast(`Return Bill #${created.returnNumber} saved & PDF downloaded`);
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Failed to process return");
+    }
+  }, [loadOrders]);
 
   /**
    * New Order Created
@@ -568,6 +650,8 @@ export default function SalesManagementPage() {
               onConvertToInvoice={handleConvertToInvoice}
               onCancelOrder={(order) => setOrderForCancel(order)}
               onProcessReturn={(order) => setOrderForReturn(order)}
+              onDownloadBill={handleDownloadOrderBill}
+              firestoreReturns={firestoreReturns}
               onNewOrder={() => router.push("/orders/new")}
             />
           ) : (
@@ -589,6 +673,9 @@ export default function SalesManagementPage() {
       {/* Order Detail Drawer */}
       <OrderDetailDrawer
         order={selectedOrderForDrawer}
+        orderReturns={firestoreReturns.filter(
+          (r) => r.referenceId === selectedOrderForDrawer?.id
+        )}
         onClose={() => setSelectedOrderForDrawer(null)}
         onConvertToInvoice={handleConvertToInvoice}
         onAdvanceFulfillment={handleAdvanceFulfillment}
@@ -605,6 +692,9 @@ export default function SalesManagementPage() {
       {/* Sales Return Modal */}
       <SalesReturnModal
         order={orderForReturn}
+        existingReturns={firestoreReturns.filter(
+          (r) => r.referenceId === orderForReturn?.id
+        )}
         isOpen={Boolean(orderForReturn)}
         onClose={() => setOrderForReturn(null)}
         onReturnProcessed={handleReturnProcessed}

@@ -40,11 +40,15 @@ import {
   Download,
 } from "lucide-react";
 import { Order, FulfillmentStage } from "@/types/sales-management";
+import type { ReturnRecord } from "@/lib/services/returnService";
+import { generateReturnBillPdf } from "@/lib/pdf/generateInvoicePdf";
 import { formatCurrency, cn } from "@/lib/utils";
 
 export interface OrderDetailDrawerProps {
   /** The order being inspected, or null if drawer is closed */
   order: Order | null;
+  /** Existing return bills for this order */
+  orderReturns?: ReturnRecord[];
   /** Callback to close drawer */
   onClose: () => void;
   /** Callback to convert order to invoice */
@@ -73,6 +77,7 @@ const STAGES: { stage: FulfillmentStage; label: string }[] = [
  */
 export function OrderDetailDrawer({
   order,
+  orderReturns = [],
   onClose,
   onConvertToInvoice,
   onAdvanceFulfillment,
@@ -91,6 +96,19 @@ export function OrderDetailDrawer({
   const isCompleted = order.status === "completed";
   const isCancelled = order.status === "cancelled";
   const isReturned = order.status === "returned";
+
+  const returnedQtyByProduct = new Map<string, number>();
+  for (const r of orderReturns) {
+    for (const it of r.items || []) {
+      returnedQtyByProduct.set(
+        it.productId,
+        (returnedQtyByProduct.get(it.productId) || 0) + (it.quantity || 0)
+      );
+    }
+  }
+  const hasReturnableItems = order.items.some(
+    (item) => item.quantity - (returnedQtyByProduct.get(item.productId) || 0) > 0
+  );
 
   // Determine the next fulfillment stage
   const getNextStage = (): FulfillmentStage | null => {
@@ -197,14 +215,20 @@ export function OrderDetailDrawer({
                 </button>
               )}
 
-              {/* Process Return */}
+              {/* Return Products */}
               {isCompleted && (
                 <button
                   onClick={() => onProcessReturn(order)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-lg text-xs font-bold transition-colors"
+                  disabled={!hasReturnableItems}
+                  title={
+                    hasReturnableItems
+                      ? "Return Products"
+                      : "All items have already been returned"
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 disabled:opacity-50 disabled:cursor-not-allowed text-purple-700 border border-purple-200 rounded-lg text-xs font-bold transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Process Return
+                  Return Products
                 </button>
               )}
             </div>
@@ -426,6 +450,58 @@ export function OrderDetailDrawer({
                 </table>
               </div>
             </div>
+
+            {/* --- SECTION 4B: Returned Bills & Credit Notes --- */}
+            {orderReturns.length > 0 && (
+              <div className="p-4 bg-purple-50/60 rounded-xl border border-purple-200 space-y-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-purple-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <RotateCcw className="w-3.5 h-3.5 text-purple-600" />
+                    <span>Returned Bills ({orderReturns.length})</span>
+                  </h3>
+                </div>
+                <div className="space-y-2">
+                  {orderReturns.map((ret) => (
+                    <div
+                      key={ret.id}
+                      className="p-3 bg-white rounded-lg border border-purple-200/80 flex items-start justify-between gap-3"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-slate-900">
+                            {ret.returnNumber}
+                          </span>
+                          <span className="text-[10px] text-slate-500">
+                            {ret.returnDate}
+                          </span>
+                          <span className="font-mono font-bold text-purple-700">
+                            {formatCurrency(ret.grandTotal, true)}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-700">
+                          {(ret.items || [])
+                            .map((it) => `${it.productName} × ${it.quantity}`)
+                            .join(", ")}
+                        </div>
+                        {ret.explanation && (
+                          <div className="text-[11px] text-slate-500 italic">
+                            Reason: {ret.explanation}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => generateReturnBillPdf(ret)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[11px] font-semibold shrink-0"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>PDF</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* --- SECTION 4: Financial Ledger Breakdown --- */}
             <div className="p-4 bg-slate-50/80 rounded-xl border border-slate-200 space-y-2 text-xs">

@@ -34,11 +34,14 @@ import {
   RestockingCondition,
   RefundMethod,
 } from "@/types/sales-management";
+import type { ReturnRecord } from "@/lib/services/returnService";
 import { formatCurrency, cn } from "@/lib/utils";
 
 export interface SalesReturnModalProps {
   /** The completed order for which returns are being processed */
   order: Order | null;
+  /** Existing return bills already processed for this order */
+  existingReturns?: ReturnRecord[];
   /** Whether modal is open */
   isOpen: boolean;
   /** Callback to close modal */
@@ -66,53 +69,68 @@ interface ReturnSelectionItem {
  */
 export function SalesReturnModal({
   order,
+  existingReturns = [],
   isOpen,
   onClose,
   onReturnProcessed,
 }: SalesReturnModalProps) {
-  // Initialize return items from order items
-  const [items, setItems] = useState<ReturnSelectionItem[]>(() => {
+  const returnedQtyByProduct = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of existingReturns) {
+      for (const it of r.items || []) {
+        map.set(it.productId, (map.get(it.productId) || 0) + (it.quantity || 0));
+      }
+    }
+    return map;
+  }, [existingReturns]);
+
+  const alreadyReturnedSummary = useMemo(() => {
     if (!order) return [];
-    return order.items.map((i) => ({
-      orderItemId: i.id,
-      productId: i.productId,
-      name: i.name,
-      sku: i.sku,
-      originalQty: i.quantity,
-      unitPrice: i.unitPrice,
-      isSelected: false,
-      returnedQty: 1,
-      reason: "customer_regret",
-      condition: "resellable",
-      notes: "",
-    }));
-  });
+    return order.items
+      .map((i) => ({
+        productId: i.productId,
+        name: i.name,
+        returned: returnedQtyByProduct.get(i.productId) || 0,
+      }))
+      .filter((x) => x.returned > 0);
+  }, [order, returnedQtyByProduct]);
+
+  // Initialize only remaining unreturned items from order items
+  const [items, setItems] = useState<ReturnSelectionItem[]>([]);
 
   const [refundMethod, setRefundMethod] = useState<RefundMethod>("original_payment");
   const [restockingFeePercent, setRestockingFeePercent] = useState<number>(0);
   const [returnNotes, setReturnNotes] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Sync state when order changes
+  // Sync state when order or existingReturns changes
   React.useEffect(() => {
     if (order) {
       setItems(
-        order.items.map((i) => ({
-          orderItemId: i.id,
-          productId: i.productId,
-          name: i.name,
-          sku: i.sku,
-          originalQty: i.quantity,
-          unitPrice: i.unitPrice,
-          isSelected: false,
-          returnedQty: 1,
-          reason: "customer_regret",
-          condition: "resellable",
-          notes: "",
-        }))
+        order.items
+          .map((i) => {
+            const already = returnedQtyByProduct.get(i.productId) || 0;
+            const remaining = Math.max(0, i.quantity - already);
+            return {
+              orderItemId: i.id,
+              productId: i.productId,
+              name: i.name,
+              sku: i.sku,
+              originalQty: remaining,
+              unitPrice: i.unitPrice,
+              isSelected: false,
+              returnedQty: 1,
+              reason: "customer_regret" as ReturnReason,
+              condition: "resellable" as RestockingCondition,
+              notes: "",
+            };
+          })
+          .filter((item) => item.originalQty > 0)
       );
+    } else {
+      setItems([]);
     }
-  }, [order]);
+  }, [order, returnedQtyByProduct]);
 
   // Financial Refund Calculations
   const refundTotals = useMemo(() => {
@@ -244,7 +262,7 @@ export function SalesReturnModal({
               <RotateCcw className="w-5 h-5 stroke-[2.5]" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900">Process Sales Return & Refund</h2>
+              <h2 className="text-lg font-bold text-slate-900">Return Products & Refund</h2>
               <p className="text-xs text-slate-500">
                 Order <span className="font-mono font-semibold">{order.orderNumber}</span> • Customer:{" "}
                 <span className="font-semibold text-slate-700">{order.customer.name}</span>
@@ -268,6 +286,22 @@ export function SalesReturnModal({
             </div>
           )}
 
+          {alreadyReturnedSummary.length > 0 && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1">
+              <p className="font-bold text-amber-800">Already Returned Items:</p>
+              <div className="flex flex-wrap gap-2">
+                {alreadyReturnedSummary.map((ar) => (
+                  <span
+                    key={ar.productId}
+                    className="px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-800 font-medium"
+                  >
+                    {ar.name} ({ar.returned} returned)
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* ITEM SELECTION & CONDITION */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -279,6 +313,11 @@ export function SalesReturnModal({
               </span>
             </div>
 
+            {items.length === 0 ? (
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+                All items from this order have already been returned.
+              </div>
+            ) : (
             <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
               {items.map((item) => (
                 <div
@@ -384,6 +423,7 @@ export function SalesReturnModal({
                 </div>
               ))}
             </div>
+            )}
           </div>
 
           {/* REFUND METHOD & FEES */}
@@ -489,7 +529,8 @@ export function SalesReturnModal({
           </button>
           <button
             onClick={handleSubmitReturn}
-            className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-purple-600/20 transition-all flex items-center gap-1.5"
+            disabled={items.length === 0}
+            className="px-5 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold shadow-sm shadow-purple-600/20 transition-all flex items-center gap-1.5"
           >
             <CheckCircle2 className="w-4 h-4" />
             Issue Refund Voucher

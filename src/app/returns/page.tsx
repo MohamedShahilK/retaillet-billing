@@ -65,6 +65,41 @@ export default function ReturnsPage() {
 
   const selectedSale = sales.find((s) => s.id === selectedSaleId);
 
+  const returnedQtyByProduct = React.useMemo(() => {
+    const map = new Map<string, number>();
+    if (!selectedSale) return map;
+    for (const r of returnsList) {
+      if (r.returnType === "SALES_RETURN" && r.referenceId === selectedSale.id) {
+        for (const it of r.items || []) {
+          map.set(it.productId, (map.get(it.productId) || 0) + (it.quantity || 0));
+        }
+      }
+    }
+    return map;
+  }, [selectedSale, returnsList]);
+
+  const availableReturnItems = React.useMemo(() => {
+    if (!selectedSale) return [];
+    return selectedSale.items
+      .map((item) => {
+        const returned = returnedQtyByProduct.get(item.productId) || 0;
+        const remaining = Math.max(0, item.quantity - returned);
+        return { ...item, alreadyReturned: returned, remainingQty: remaining };
+      })
+      .filter((item) => item.remainingQty > 0);
+  }, [selectedSale, returnedQtyByProduct]);
+
+  const alreadyReturnedItems = React.useMemo(() => {
+    if (!selectedSale) return [];
+    return selectedSale.items
+      .map((item) => ({
+        productId: item.productId,
+        productName: item.productName,
+        alreadyReturned: returnedQtyByProduct.get(item.productId) || 0,
+      }))
+      .filter((item) => item.alreadyReturned > 0);
+  }, [selectedSale, returnedQtyByProduct]);
+
   const handleSelectSale = (saleId: string) => {
     setSelectedSaleId(saleId);
     setReturnQuantities({});
@@ -80,11 +115,13 @@ export default function ReturnsPage() {
     }
 
     const chosenItems: ReturnItemInput[] = [];
-    for (const item of selectedSale.items) {
+    for (const item of availableReturnItems) {
       const qty = Number(returnQuantities[item.productId] || 0);
       if (qty > 0) {
-        if (qty > item.quantity) {
-          setError(`Return quantity for ${item.productName} cannot exceed ${item.quantity}.`);
+        if (qty > item.remainingQty) {
+          setError(
+            `Return quantity for ${item.productName} cannot exceed available ${item.remainingQty}.`
+          );
           return;
         }
         chosenItems.push({
@@ -334,48 +371,79 @@ export default function ReturnsPage() {
               </div>
 
               {selectedSale && (
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
-                      <tr>
-                        <th className="py-2 px-3">Product</th>
-                        <th className="py-2 px-3 text-center">Billed Qty</th>
-                        <th className="py-2 px-3 text-right">Rate</th>
-                        <th className="py-2 px-3 text-center">Return Qty</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {selectedSale.items.map((item) => (
-                        <tr key={item.productId}>
-                          <td className="py-2 px-3 font-semibold text-slate-800">
-                            {item.productName}
-                          </td>
-                          <td className="py-2 px-3 text-center">{item.quantity}</td>
-                          <td className="py-2 px-3 text-right font-mono">
-                            {formatCurrency(item.unitPrice, true)}
-                          </td>
-                          <td className="py-2 px-3 text-center">
-                            <input
-                              type="number"
-                              min="0"
-                              max={item.quantity}
-                              value={returnQuantities[item.productId] ?? 0}
-                              onChange={(e) =>
-                                setReturnQuantities((prev) => ({
-                                  ...prev,
-                                  [item.productId]: Math.max(
-                                    0,
-                                    Math.min(item.quantity, Number(e.target.value) || 0)
-                                  ),
-                                }))
-                              }
-                              className="w-20 px-2 py-1 text-center bg-slate-50 border border-slate-200 rounded-lg"
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="space-y-3">
+                  {alreadyReturnedItems.length > 0 && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1">
+                      <p className="font-bold text-amber-800">
+                        Already Returned Items:
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {alreadyReturnedItems.map((ar) => (
+                          <span
+                            key={ar.productId}
+                            className="px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-800 font-medium"
+                          >
+                            {ar.productName} ({ar.alreadyReturned} returned)
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {availableReturnItems.length === 0 ? (
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+                      All items from this invoice have already been returned.
+                    </div>
+                  ) : (
+                    <div className="border border-slate-200 rounded-xl overflow-hidden">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
+                          <tr>
+                            <th className="py-2 px-3">Available Product</th>
+                            <th className="py-2 px-3 text-center">Remaining Qty</th>
+                            <th className="py-2 px-3 text-right">Rate</th>
+                            <th className="py-2 px-3 text-center">Return Qty</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {availableReturnItems.map((item) => (
+                            <tr key={item.productId}>
+                              <td className="py-2 px-3 font-semibold text-slate-800">
+                                {item.productName}
+                              </td>
+                              <td className="py-2 px-3 text-center font-semibold text-indigo-700">
+                                {item.remainingQty}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono">
+                                {formatCurrency(item.unitPrice, true)}
+                              </td>
+                              <td className="py-2 px-3 text-center">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max={item.remainingQty}
+                                  value={returnQuantities[item.productId] ?? 0}
+                                  onChange={(e) =>
+                                    setReturnQuantities((prev) => ({
+                                      ...prev,
+                                      [item.productId]: Math.max(
+                                        0,
+                                        Math.min(
+                                          item.remainingQty,
+                                          Number(e.target.value) || 0
+                                        )
+                                      ),
+                                    }))
+                                  }
+                                  className="w-20 px-2 py-1 text-center bg-slate-50 border border-slate-200 rounded-lg"
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               )}
 
