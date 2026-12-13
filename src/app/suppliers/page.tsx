@@ -15,8 +15,13 @@
 
 "use client";
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  getSuppliers,
+  deleteSupplier,
+} from "@/lib/services/supplierService";
 import {
   Truck,
   Plus,
@@ -65,6 +70,7 @@ interface ToastNotification {
  * Main Supplier Management Hub Component
  */
 export default function SuppliersPage() {
+  const router = useRouter();
   const { isFullyConnected } = useSystemHealth();
   // --- 1. Layout & Shell State ---
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -87,6 +93,7 @@ export default function SuppliersPage() {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [paymentModalSupplierId, setPaymentModalSupplierId] = useState<string | undefined>(undefined);
   const [paymentModalBillId, setPaymentModalBillId] = useState<string | undefined>(undefined);
+  const [supplierToDelete, setSupplierToDelete] = useState<Supplier | null>(null);
 
   // --- 4. Toast Notifications ---
   const [toasts, setToasts] = useState<ToastNotification[]>([]);
@@ -102,6 +109,54 @@ export default function SuppliersPage() {
   const dismissToast = (id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
+
+  const loadSuppliers = useCallback(async () => {
+    try {
+      const list = await getSuppliers();
+      const mapped: Supplier[] = list.map((s) => {
+        const raw = s as unknown as Record<string, unknown>;
+        return {
+          id: s.id,
+          companyName: s.name,
+          contactPerson: String(raw.contactPerson || s.name),
+          phone: s.phone || "",
+          mobile: s.phone || "",
+          email: s.email || "",
+          gstin: s.gstin || "",
+          address: {
+            street: s.address || "",
+            city: "",
+            state: "",
+            postalCode: "",
+            country: "India",
+          },
+          paymentTerms: (raw.paymentTerms as Supplier["paymentTerms"]) || "Net 30",
+          creditLimit: 0,
+          openingBalance: 0,
+          currentBalance: Number(s.outstandingPayable) || 0,
+          pendingBalance: Number(s.outstandingPayable) || 0,
+          totalPurchases: 0,
+          bankDetails: {
+            bankName: "",
+            accountNumber: "",
+            ifscOrSwiftCode: "",
+            accountHolderName: "",
+            accountType: "Current",
+          },
+          status: s.isArchived ? "Inactive" : "Active",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+      });
+      setSuppliers(mapped);
+    } catch (err) {
+      console.warn("Failed to load suppliers:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSuppliers();
+  }, [loadSuppliers]);
 
   // --- 5. Computations ---
   const payablesSummary = useMemo(() => {
@@ -161,33 +216,49 @@ export default function SuppliersPage() {
     }
   };
 
-  // Delete Supplier
+  // Request Delete Supplier
   const handleDeleteSupplier = (supplierId: string) => {
     const target = suppliers.find((s) => s.id === supplierId);
-    setSuppliers((prev) => prev.filter((s) => s.id !== supplierId));
+    if (target) setSupplierToDelete(target);
+  };
 
-    if (selectedSupplierForDrawer?.id === supplierId) {
-      setIsProfileDrawerOpen(false);
-      setSelectedSupplierForDrawer(null);
+  // Confirm Delete Supplier in Firestore
+  const confirmDeleteSupplier = async () => {
+    if (!supplierToDelete) return;
+    const target = supplierToDelete;
+    try {
+      await deleteSupplier(target.id);
+      setSuppliers((prev) => prev.filter((s) => s.id !== target.id));
+
+      if (selectedSupplierForDrawer?.id === target.id) {
+        setIsProfileDrawerOpen(false);
+        setSelectedSupplierForDrawer(null);
+      }
+
+      showToast(
+        "info",
+        "Supplier Removed",
+        `${target.companyName} has been deleted from Firestore.`
+      );
+    } catch (err: unknown) {
+      showToast(
+        "warning",
+        "Delete Failed",
+        err instanceof Error ? err.message : "Failed to delete supplier"
+      );
+    } finally {
+      setSupplierToDelete(null);
     }
-
-    showToast(
-      "info",
-      "Supplier Removed",
-      `${target?.companyName || "Supplier"} has been deleted from active directory.`
-    );
   };
 
-  // Open Edit Modal
+  // Navigate to Edit Supplier Page
   const handleOpenEdit = (supplier: Supplier) => {
-    setEditingSupplier(supplier);
-    setIsAddEditModalOpen(true);
+    router.push(`/suppliers/new?id=${supplier.id}`);
   };
 
-  // Open Create Modal
+  // Navigate to Add Supplier Page
   const handleOpenCreate = () => {
-    setEditingSupplier(null);
-    setIsAddEditModalOpen(true);
+    router.push("/suppliers/new");
   };
 
   // Open Profile Drawer
@@ -360,13 +431,13 @@ export default function SuppliersPage() {
                 <span>Refresh</span>
               </button>
 
-              <button
-                onClick={handleOpenCreate}
-                className="px-4 py-2 text-xs font-semibold text-white bg-orange-500 hover:bg-orange-600 active:bg-orange-700 rounded-xl transition-colors shadow-xs shadow-orange-500/20 flex items-center gap-1.5"
+              <Link
+                href="/suppliers/new"
+                className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-colors shadow-xs shadow-indigo-600/20 flex items-center gap-1.5"
               >
                 <Plus className="w-4 h-4" />
-                <span>+ Add Supplier</span>
-              </button>
+                <span>Add Supplier</span>
+              </Link>
             </div>
           </div>
 
@@ -441,6 +512,45 @@ export default function SuppliersPage() {
         isOpen={isPosOpen}
         onClose={() => setIsPosOpen(false)}
       />
+
+      {/* Delete Supplier Confirmation Dialog */}
+      {supplierToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-6 text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-200">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Delete Supplier?
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Are you sure you want to delete{" "}
+                <strong className="text-slate-800">
+                  {supplierToDelete.companyName}
+                </strong>
+                ? This action cannot be undone.
+              </p>
+            </div>
+            <div className="flex items-center justify-center gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setSupplierToDelete(null)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteSupplier}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
+              >
+                Yes, Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 6. Toast Notifications */}
       {toasts.length > 0 && (

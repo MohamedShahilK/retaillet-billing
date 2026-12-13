@@ -25,7 +25,6 @@ export const DEFAULT_NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Billing Terminal", href: "/billing", iconName: "Receipt" },
       { label: "Sales & Orders", href: "/sales", iconName: "ShoppingBag" },
-      { label: "New Order", href: "/orders/new", iconName: "PlusSquare" },
       { label: "Invoices Ledger", href: "/invoices", iconName: "FileText" },
     ],
   },
@@ -33,17 +32,11 @@ export const DEFAULT_NAV_GROUPS: NavGroup[] = [
     groupTitle: "Inventory & Stock",
     items: [
       { label: "Products", href: "/inventory/products", iconName: "Box" },
+      { label: "Suppliers", href: "/suppliers", iconName: "Truck" },
       { label: "Categories, Brands & Tax", href: "/inventory/taxonomies", iconName: "Layers" },
       { label: "Stock Ledger", href: "/inventory/stock-ledger", iconName: "Boxes" },
       { label: "Stock Adjustments", href: "/inventory/adjustments", iconName: "SlidersHorizontal" },
       { label: "Low Stocks", href: "/inventory/low-stock", iconName: "TrendingDown" },
-    ],
-  },
-  {
-    groupTitle: "Parties",
-    items: [
-      { label: "Customers", href: "/customers", iconName: "Users" },
-      { label: "Suppliers", href: "/suppliers", iconName: "Truck" },
     ],
   },
   {

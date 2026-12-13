@@ -22,7 +22,7 @@ import {
   Receipt,
   ShoppingBag,
   Layers,
-  Users,
+  Truck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
@@ -156,14 +156,6 @@ export function Header({
                 <span>New Bill / Invoice</span>
               </Link>
               <Link
-                href="/orders/new"
-                onClick={() => setIsAddMenuOpen(false)}
-                className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-indigo-600"
-              >
-                <ShoppingBag className="w-3.5 h-3.5 text-violet-500" />
-                <span>New Order</span>
-              </Link>
-              <Link
                 href="/inventory/taxonomies"
                 onClick={() => setIsAddMenuOpen(false)}
                 className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-indigo-600"
@@ -172,12 +164,12 @@ export function Header({
                 <span>Category / Brand / Tax</span>
               </Link>
               <Link
-                href="/customers"
+                href="/suppliers/new"
                 onClick={() => setIsAddMenuOpen(false)}
                 className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-indigo-600"
               >
-                <Users className="w-3.5 h-3.5 text-blue-500" />
-                <span>New Customer</span>
+                <Truck className="w-3.5 h-3.5 text-blue-500" />
+                <span>New Supplier</span>
               </Link>
             </div>
           )}

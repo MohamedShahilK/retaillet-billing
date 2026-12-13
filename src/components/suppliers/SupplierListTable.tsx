@@ -280,30 +280,6 @@ export function SupplierListTable({
             </select>
           </div>
 
-          {/* Payment Terms Filter */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Terms:
-            </span>
-            <select
-              value={paymentTermsFilter}
-              onChange={(e) => {
-                setPaymentTermsFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="text-xs py-1.5 px-2.5 bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-orange-500 font-medium"
-            >
-              <option value="All">All Credit Terms</option>
-              <option value="Net 15">Net 15</option>
-              <option value="Net 30">Net 30</option>
-              <option value="Net 45">Net 45</option>
-              <option value="Net 60">Net 60</option>
-              <option value="Cash on Delivery">Cash on Delivery</option>
-              <option value="Due on Receipt">Due on Receipt</option>
-              <option value="Advance">Advance</option>
-            </select>
-          </div>
-
           {/* Balance Filter */}
           <div className="flex items-center gap-1.5">
             <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
@@ -375,9 +351,6 @@ export function SupplierListTable({
 
               {/* GSTIN */}
               <th className="py-3.5 px-3">Statutory GSTIN</th>
-
-              {/* Payment Terms */}
-              <th className="py-3.5 px-3">Payment Terms</th>
 
               {/* Total Purchases */}
               <th
@@ -510,13 +483,6 @@ export function SupplierListTable({
                       </div>
                     </td>
 
-                    {/* Payment Terms */}
-                    <td className="py-3.5 px-3">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                        {supplier.paymentTerms}
-                      </span>
-                    </td>
-
                     {/* Total Purchases */}
                     <td className="py-3.5 px-3 text-right font-medium text-slate-900">
                       {formatCurrency(supplier.totalPurchases)}
@@ -582,15 +548,8 @@ export function SupplierListTable({
                         </button>
 
                         <button
-                          onClick={() => {
-                            if (
-                              confirm(
-                                `Are you sure you want to delete supplier "${supplier.companyName}"? This action cannot be undone.`
-                              )
-                            ) {
-                              onDeleteSupplier(supplier.id);
-                            }
-                          }}
+                          type="button"
+                          onClick={() => onDeleteSupplier(supplier.id)}
                           className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                           title="Delete Supplier"
                         >
